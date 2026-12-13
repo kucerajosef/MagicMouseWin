@@ -16,8 +16,9 @@
  *      that the tray app reads through \\.\MagicMouseFilter;
  *   3. rewrite 0x29 into a standard 0x10 report before HidBth sees it. In
  *      multi-touch mode the mouse stops sending 0x10, and Windows would drop
- *      0x29 because the mouse's HID descriptor doesn't declare it. Without
- *      this the cursor would freeze;
+ *      0x29 because the mouse's HID descriptor doesn't declare it. HidBth's
+ *      receive buffers are also too small for 0x29, so inbound transfers get
+ *      a large buffer of ours, and HidBth gets back the short 0x10 report;
  *   4. on request, send a SET_REPORT(Feature) on the control channel. That is
  *      how multi-touch reporting is switched on (0xD7 0x01 on MM1).
  *
@@ -48,10 +49,14 @@
 
 #define MM1_STD_REPORT_ID   0x10
 #define MM1_TOUCH_REPORT_ID 0x29
-/* MM1 descriptor: report 0x10 = buttons byte, X int16, Y int16, two constant bytes.
- * Plus the 0xA1 header and the ID that is 9 bytes. HID class drops reports whose
- * length doesn't match the descriptor, so the translated report must be this long. */
-#define MM1_STD_REPORT_LEN_DEFAULT 9
+/* MM1 report 0x10 = buttons byte, X int16, Y int16: with the 0xA1 header and the
+ * id, 7 bytes. The real length is learned from the mouse's own 0x10 reports. */
+#define MM1_STD_REPORT_LEN_DEFAULT 7
+
+/* HidBth sizes its receive buffers for the reports in the HID descriptor, which
+ * are much shorter than multi-touch reports (6 + 8 bytes per finger). We give
+ * the Bluetooth stack this buffer instead and copy the rewritten report back. */
+#define ACL_SWAP_SIZE 1024
 #define MM2_REPORT_ID       0x12
 
 #define RING_SIZE 64
@@ -76,6 +81,16 @@ typedef struct _FILTER_CONTEXT {
 } FILTER_CONTEXT, *PFILTER_CONTEXT;
 WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(FILTER_CONTEXT, FilterGetContext)
 
+/* Attached to HidBth's inbound ACL requests while our buffer is in place. */
+typedef struct _ACL_SWAP {
+    PVOID OrigBuffer;
+    PMDL OrigMdl;
+    ULONG OrigSize;
+    BOOLEAN Swapped;
+    UCHAR Data[ACL_SWAP_SIZE];
+} ACL_SWAP, *PACL_SWAP;
+WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(ACL_SWAP, AclSwapGet)
+
 typedef struct _MMF_REPORT {
     ULONG Length;
     UCHAR Data[MMF_MAX_REPORT];
@@ -93,6 +108,10 @@ typedef struct _MMF_GLOBALS {
     ULONG Generation;
     ULONG ReportsSeen;
     ULONG Dropped;
+    ULONG InboundCapacity;
+    ULONG InboundErrors;
+    ULONG LastInboundStatus;
+    ULONG Rewritten;
     ULONG Head;
     ULONG Count;
     MMF_REPORT Ring[RING_SIZE];
@@ -147,6 +166,10 @@ FilterEvtDeviceAdd(_In_ WDFDRIVER Driver, _Inout_ PWDFDEVICE_INIT DeviceInit)
     NTSTATUS status;
 
     WdfFdoInitSetFilter(DeviceInit);
+
+    /* Room in every request for swapping HidBth's receive buffer (see ACL_SWAP). */
+    WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attributes, ACL_SWAP);
+    WdfDeviceInitSetRequestAttributes(DeviceInit, &attributes);
 
     WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attributes, FILTER_CONTEXT);
     attributes.EvtCleanupCallback = FilterEvtCleanup;
@@ -391,12 +414,15 @@ FilterProcessInbound(_In_ PFILTER_CONTEXT ctx, _Inout_updates_bytes_(capacity) P
 
     RingPush(buf + 1, len - 1);
 
-    if (id == MM1_TOUCH_REPORT_ID && (flags & MMF_FLAG_TRANSLATE) && len >= 1 + 6) {
+    if (id == MM1_TOUCH_REPORT_ID && len >= 1 + 6) {
         /* data[0]=0x29, data[1]=dx low 8, data[2]=dy low 8,
          * data[3]: bit0 left, bit1 right, bits2-3 dx high, bits4-5 dy high. */
         const UCHAR *d = buf + 1;
         LONG dx = (LONG)(((ULONG)(d[3] & 0x0C) << 28) | ((ULONG)d[1] << 22)) >> 22;
         LONG dy = (LONG)(((ULONG)(d[3] & 0x30) << 26) | ((ULONG)d[2] << 22)) >> 22;
+        if (!(flags & MMF_FLAG_TRANSLATE)) {
+            dx = dy = 0;   /* the app moves the cursor */
+        }
         UCHAR buttons = (flags & MMF_FLAG_SUPPRESS_BUTTONS) ? 0 : (UCHAR)(d[3] & 0x03);
 
         /* Standard MM1 report 0x10: buttons(2 bits + pad), X int16, Y int16. */
@@ -412,6 +438,7 @@ FilterProcessInbound(_In_ PFILTER_CONTEXT ctx, _Inout_updates_bytes_(capacity) P
         if (stdLen > 7) {
             RtlZeroMemory(buf + 7, stdLen - 7);
         }
+        InterlockedIncrement((volatile LONG *)&g.Rewritten);
         return stdLen;
     }
 
@@ -419,6 +446,67 @@ FilterProcessInbound(_In_ PFILTER_CONTEXT ctx, _Inout_updates_bytes_(capacity) P
         buf[2] &= (UCHAR)~0x03;
     }
     return 0;
+}
+
+/* Put our big buffer into an inbound transfer from HidBth. Returns TRUE if swapped. */
+static BOOLEAN
+AclSwapBegin(_In_ WDFREQUEST Request, _Inout_ struct _BRB_L2CA_ACL_TRANSFER *t)
+{
+    PACL_SWAP sw = AclSwapGet(Request);   /* every request has one (WdfDeviceInitSetRequestAttributes) */
+
+    if (sw == NULL) {
+        return FALSE;
+    }
+    sw->OrigBuffer = t->Buffer;
+    sw->OrigMdl = t->BufferMDL;
+    sw->OrigSize = t->BufferSize;
+    sw->Swapped = TRUE;
+    g.InboundCapacity = t->BufferSize;
+
+    t->Buffer = sw->Data;
+    t->BufferMDL = NULL;
+    t->BufferSize = ACL_SWAP_SIZE;
+    t->RemainingBufferSize = 0;
+    return TRUE;
+}
+
+/* Process what arrived in our buffer, then hand HidBth its own buffer back with
+ * a report that fits in it. */
+static VOID
+AclSwapComplete(_In_ PFILTER_CONTEXT ctx, _Inout_ struct _BRB_L2CA_ACL_TRANSFER *t,
+                _Inout_ PACL_SWAP sw, _In_ BOOLEAN ok)
+{
+    ULONG len = ok ? t->BufferSize : 0;
+    ULONG outLen = len;
+    PUCHAR dst;
+
+    if (len > ACL_SWAP_SIZE) {
+        len = outLen = ACL_SWAP_SIZE;
+    }
+    if (len > 0) {
+        ULONG newLen;
+        FilterLearnFromTraffic(ctx, t->ChannelHandle, t->BtAddress, sw->Data[0]);
+        newLen = FilterProcessInbound(ctx, sw->Data, len, ACL_SWAP_SIZE);
+        if (newLen != 0) {
+            outLen = newLen;
+        }
+        DrainReads();
+    }
+
+    t->Buffer = sw->OrigBuffer;
+    t->BufferMDL = sw->OrigMdl;
+    sw->Swapped = FALSE;
+    if (outLen > sw->OrigSize) {
+        outLen = sw->OrigSize;   /* only unknown long reports; HidBth couldn't take them anyway */
+    }
+    dst = AclBuffer(t);
+    if (dst == NULL) {
+        outLen = 0;
+    } else if (outLen > 0) {
+        RtlCopyMemory(dst, sw->Data, outLen);
+    }
+    t->BufferSize = outLen;
+    t->RemainingBufferSize = sw->OrigSize - outLen;
 }
 
 VOID
@@ -430,6 +518,19 @@ FilterBrbCompletion(_In_ WDFREQUEST Request,
     BRB_HEADER *hdr = (BRB_HEADER *)Context;
     PFILTER_CONTEXT ctx = FilterGetContext(WdfIoTargetGetDevice(Target));
     NTSTATUS status = Params->IoStatus.Status;
+    PACL_SWAP sw = AclSwapGet(Request);
+    BOOLEAN swapped = (sw != NULL && sw->Swapped);
+
+    if (hdr != NULL && hdr->Type == BRB_L2CA_ACL_TRANSFER &&
+        (((struct _BRB_L2CA_ACL_TRANSFER *)hdr)->TransferFlags & ACL_TRANSFER_DIRECTION_IN)) {
+        if (!NT_SUCCESS(status)) {
+            InterlockedIncrement((volatile LONG *)&g.InboundErrors);
+            g.LastInboundStatus = (ULONG)status;
+        }
+        if (swapped) {
+            AclSwapComplete(ctx, (struct _BRB_L2CA_ACL_TRANSFER *)hdr, sw, NT_SUCCESS(status));
+        }
+    }
 
     if (NT_SUCCESS(status) && hdr != NULL) {
         switch (hdr->Type) {
@@ -454,7 +555,7 @@ FilterBrbCompletion(_In_ WDFREQUEST Request,
         }
         case BRB_L2CA_ACL_TRANSFER: {
             struct _BRB_L2CA_ACL_TRANSFER *t = (struct _BRB_L2CA_ACL_TRANSFER *)hdr;
-            if (t->TransferFlags & ACL_TRANSFER_DIRECTION_IN) {
+            if ((t->TransferFlags & ACL_TRANSFER_DIRECTION_IN) && !swapped) {
                 /* bthddi.h: on completion BufferSize holds the bytes actually
                  * read; RemainingBufferSize the unused part of the buffer. */
                 ULONG len = t->BufferSize;
@@ -511,6 +612,13 @@ FilterEvtIoInternalDeviceControl(_In_ WDFQUEUE Queue,
                 struct _BRB_L2CA_ACL_TRANSFER *t = (struct _BRB_L2CA_ACL_TRANSFER *)hdr;
                 if (t->TransferFlags & ACL_TRANSFER_DIRECTION_IN) {
                     watch = TRUE;   /* data arrives on completion */
+                    PACL_SWAP sw = AclSwapGet(Request);
+                    if (sw != NULL) {
+                        sw->Swapped = FALSE;   /* request objects can be recycled */
+                    }
+                    if (t->BufferSize < ACL_SWAP_SIZE) {
+                        (VOID)AclSwapBegin(Request, t);
+                    }
                 } else if (t->BufferSize > 0) {
                     PUCHAR buf = AclBuffer(t);
                     if (buf != NULL) {
@@ -532,6 +640,10 @@ FilterEvtIoInternalDeviceControl(_In_ WDFQUEUE Queue,
         WdfRequestFormatRequestUsingCurrentType(Request);
         WdfRequestSetCompletionRoutine(Request, FilterBrbCompletion, hdr);
         if (!WdfRequestSend(Request, ctx->Target, WDF_NO_SEND_OPTIONS)) {
+            PACL_SWAP sw = AclSwapGet(Request);
+            if (sw != NULL && sw->Swapped) {
+                AclSwapComplete(ctx, (struct _BRB_L2CA_ACL_TRANSFER *)hdr, sw, FALSE);
+            }
             WdfRequestComplete(Request, WdfRequestGetStatus(Request));
         }
     } else {
@@ -792,6 +904,11 @@ ControlEvtIoDeviceControl(_In_ WDFQUEUE Queue,
             out->Flags = g.Flags;
             out->ReportsSeen = g.ReportsSeen;
             out->Dropped = g.Dropped;
+            out->InboundCapacity = g.InboundCapacity;
+            out->InboundErrors = g.InboundErrors;
+            out->LastInboundStatus = g.LastInboundStatus;
+            out->Rewritten = g.Rewritten;
+            out->StdReportLen = g.StdReportLen != 0 ? g.StdReportLen : MM1_STD_REPORT_LEN_DEFAULT;
             WdfSpinLockRelease(g.Lock);
             info = sizeof(MMF_INFO);
         }

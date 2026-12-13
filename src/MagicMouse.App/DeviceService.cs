@@ -34,6 +34,9 @@ public sealed class DeviceService : IDisposable
                (LastError is null ? "" : $" ({LastError})") + "\r\n" +
                $"Driver v{i.Version}, control channel {(i.HasControl ? "yes" : "no")}, interrupt channel {(i.HasInterrupt ? "yes" : "no")}, generation {i.Generation}, " +
                $"flags 0x{i.Flags:X}, driver reports {i.ReportsSeen}, dropped {i.Dropped}\r\n" +
+               $"Receive buffer {i.InboundCapacity}, receive errors {i.InboundErrors}" +
+               (i.InboundErrors > 0 ? $" (last 0x{i.LastInboundStatus:X8})" : "") +
+               $", rewritten {i.Rewritten}, 0x10 length {i.StdReportLen}\r\n" +
                $"App reports {Reports}, touch reports {TouchReports}, enable attempts {EnableAttempts}, cursor by {(_settings.AppMovesCursor ? "app" : "driver")}\r\n" +
                $"HID: {HidLayout ??= HidInfo.Layout()}\r\n" +
                $"Input: moves {_injector.Moves} (travel {_injector.MoveTravel}), sent {_injector.Sent}, failed {_injector.Failed}" +

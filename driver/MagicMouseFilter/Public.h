@@ -9,7 +9,7 @@
 #define MMF_SYMLINK_NAME L"\\DosDevices\\MagicMouseFilter"
 /* User mode opens: \\.\MagicMouseFilter */
 
-#define MMF_VERSION 2
+#define MMF_VERSION 3
 
 #define MMF_IOCTL(fn) CTL_CODE(FILE_DEVICE_UNKNOWN, 0x800 + (fn), METHOD_BUFFERED, FILE_ANY_ACCESS)
 
@@ -21,9 +21,10 @@
  * Sent to the mouse as a HIDP SET_REPORT(Feature) on the L2CAP control channel. */
 #define IOCTL_MMF_SET_FEATURE MMF_IOCTL(2)
 
-/* Rewrite Magic Mouse 1 multi-touch reports (0x29) into the standard mouse
- * report (0x10) so the cursor and buttons keep working natively. Always on
- * unless the app turns it off. */
+/* Put the movement of Magic Mouse 1 multi-touch reports (0x29) into the
+ * standard mouse report (0x10) Windows gets, so the cursor moves natively.
+ * Without it the 0x10 report carries no movement (the app moves the cursor).
+ * 0x29 is always rewritten: Windows can't take it as is. */
 #define MMF_FLAG_TRANSLATE        0x00000001
 /* Clear the button bits in the report given to Windows; the app then
  * generates clicks itself (needed for middle click, tap-only modes...).
@@ -45,4 +46,9 @@ typedef struct _MMF_INFO {
     ULONG Flags;
     ULONG ReportsSeen;   /* reports queued for user mode since the last connect */
     ULONG Dropped;       /* reports lost because user mode did not read fast enough */
+    ULONG InboundCapacity;   /* size of the receive buffer HidBth gave the last inbound transfer */
+    ULONG InboundErrors;     /* inbound transfers that completed with an error */
+    ULONG LastInboundStatus; /* NTSTATUS of the last failed inbound transfer */
+    ULONG Rewritten;         /* 0x29 reports turned into 0x10 for Windows */
+    ULONG StdReportLen;      /* length used for 0x10 reports, incl. the 0xA1 header */
 } MMF_INFO, *PMMF_INFO;
