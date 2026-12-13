@@ -13,6 +13,7 @@ public sealed class SettingsForm : Form
     private readonly Label _nameLabel = new() { AutoSize = true, Font = new Font(SystemFonts.MessageBoxFont!.FontFamily, 10f, FontStyle.Bold) };
     private readonly Label _statusLabel = new() { AutoSize = true, MaximumSize = new Size(230, 0) };
     private readonly Label _batteryLabel = new() { AutoSize = true };
+    private readonly Label _diagLabel = new() { AutoSize = true, MaximumSize = new Size(230, 0), ForeColor = SystemColors.GrayText };
     private readonly ProgressBar _battery = new() { Width = 220, Height = 14, Maximum = 100 };
     private readonly TouchView _touchView = new() { Width = 220, Height = 260, BackColor = SystemColors.Window };
     private readonly System.Windows.Forms.Timer _statusTimer = new() { Interval = 1000 };
@@ -59,7 +60,17 @@ public sealed class SettingsForm : Form
         var pause = new CheckBox { Text = "Pause gestures", AutoSize = true, Checked = _service.Paused };
         pause.CheckedChanged += (_, _) => _service.Paused = pause.Checked;
 
-        return Group("Device", _nameLabel, _statusLabel, _touchView, live, _batteryLabel, _battery, pause);
+        var reEnable = new Button { Text = "Re-enable multi-touch", AutoSize = true };
+        reEnable.Click += (_, _) => _service.ReEnable();
+
+        var copy = new Button { Text = "Copy diagnostics", AutoSize = true };
+        copy.Click += (_, _) =>
+        {
+            Clipboard.SetText(_service.Diagnostics());
+            copy.Text = "Copied!";
+        };
+
+        return Group("Device", _nameLabel, _statusLabel, _touchView, live, _batteryLabel, _battery, pause, reEnable, copy, _diagLabel);
     }
 
     private Control ScrollGroup() => Group("Scrolling",
@@ -244,6 +255,7 @@ public sealed class SettingsForm : Form
     private void UpdateStatus()
     {
         _statusLabel.Text = TrayApp.Describe(_service);
+        _diagLabel.Text = _service.Diagnostics();
 
         if (DateTime.UtcNow - _lastBatteryQuery > TimeSpan.FromSeconds(60))
         {

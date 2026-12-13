@@ -53,8 +53,9 @@ public sealed class TrayApp : ApplicationContext
         ServiceState.Disconnected => "mouse not connected",
         ServiceState.Enabling => "enabling multi-touch…",
         ServiceState.EnableFailed => "could not enable multi-touch: " + s.LastError,
+        ServiceState.NoTouchData => "connected, but the mouse sends no touch data (multi-touch not enabled)",
         ServiceState.Active when s.Paused => "paused",
-        ServiceState.Active when s.NowMs - s.LastReportMs > 5000 && s.Info.ReportsSeen == 0 => "connected, waiting for touch data",
+        ServiceState.Active when s.TouchReports == 0 => "connected, waiting for touch data (touch the mouse)",
         ServiceState.Active => "active",
         _ => s.State.ToString(),
     };

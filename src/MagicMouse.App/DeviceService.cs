@@ -4,7 +4,7 @@ using MagicMouse.Core;
 
 namespace MagicMouse.App;
 
-public enum ServiceState { NoDriver, DriverBusy, VersionMismatch, Disconnected, Enabling, Active, EnableFailed }
+public enum ServiceState { NoDriver, DriverBusy, VersionMismatch, Disconnected, Enabling, Active, EnableFailed, NoTouchData }
 
 /// <summary>
 /// Keeps the driver connection alive: reads reports into the gesture engine,
@@ -17,6 +17,25 @@ public sealed class DeviceService : IDisposable
     public string? LastError { get; private set; }
     public DriverInfo Info { get; private set; }
     public double LastReportMs { get; private set; } = double.NegativeInfinity;
+    /// <summary>All reports read from the driver / those carrying finger data (0x29).</summary>
+    public long Reports => Interlocked.Read(ref _reports);
+    public long TouchReports => Interlocked.Read(ref _touchReports);
+    public int EnableAttempts { get; private set; }
+    private long _reports, _touchReports;
+    private volatile bool _forceEnable;
+
+    /// <summary>Send the multi-touch enable command again on the next poll.</summary>
+    public void ReEnable() => _forceEnable = true;
+
+    public string Diagnostics()
+    {
+        var i = Info;
+        return $"App {typeof(DeviceService).Assembly.GetName().Version} | state {State}" +
+               (LastError is null ? "" : $" ({LastError})") + "\r\n" +
+               $"Driver v{i.Version}, channels {(i.Connected ? "open" : "not open")}, generation {i.Generation}, " +
+               $"flags 0x{i.Flags:X}, driver reports {i.ReportsSeen}, dropped {i.Dropped}\r\n" +
+               $"App reports {Reports}, touch reports {TouchReports}, enable attempts {EnableAttempts}";
+    }
     public double NowMs => _clock.Elapsed.TotalMilliseconds;
     public event Action? Changed;
 
@@ -65,6 +84,9 @@ public sealed class DeviceService : IDisposable
     {
         uint enabledGeneration = 0;
         int enableAttempts = 0;
+        double enabledAt = 0;
+        long touchesAtEnable = 0;
+        int verifyRetries = 0;
 
         while (!_stop.IsCancellationRequested)
         {
@@ -106,16 +128,20 @@ public sealed class DeviceService : IDisposable
                 {
                     SetState(ServiceState.Disconnected);
                 }
-                else if (info.Generation != enabledGeneration)
+                else if (info.Generation != enabledGeneration || _forceEnable)
                 {
+                    if (_forceEnable) { _forceEnable = false; verifyRetries = 0; }
                     // Fresh connection: switch multi-touch on (it resets every time).
                     SetState(ServiceState.Enabling);
                     Sleep(300);
                     try
                     {
+                        EnableAttempts++;
                         _client.SetFeature(ReportParser.Mm1EnableMultitouch);
                         enabledGeneration = info.Generation;
                         enableAttempts = 0;
+                        enabledAt = NowMs;
+                        touchesAtEnable = TouchReports;
                         SetState(ServiceState.Active);
                     }
                     catch (Win32Exception e) when (++enableAttempts < 5)
@@ -131,7 +157,26 @@ public sealed class DeviceService : IDisposable
                 }
                 else if (State is not ServiceState.EnableFailed)
                 {
-                    SetState(ServiceState.Active);
+                    // The enable command was accepted; check that finger data actually arrives.
+                    // (The mouse only sends it while a finger is on the surface, so allow time.)
+                    bool noTouches = TouchReports == touchesAtEnable;
+                    if (noTouches && NowMs - enabledAt > 4000)
+                    {
+                        if (verifyRetries < 3)
+                        {
+                            verifyRetries++;
+                            _forceEnable = true;
+                        }
+                        else
+                        {
+                            SetState(ServiceState.NoTouchData);
+                        }
+                    }
+                    else if (!noTouches)
+                    {
+                        verifyRetries = 0;
+                        SetState(ServiceState.Active);
+                    }
                 }
             }
             catch (Win32Exception e)
@@ -165,6 +210,8 @@ public sealed class DeviceService : IDisposable
             var report = ReportParser.Parse(buf.AsSpan(0, n));
             if (report is null) continue;
             LastReportMs = NowMs;
+            Interlocked.Increment(ref _reports);
+            if (report.HasTouchData) Interlocked.Increment(ref _touchReports);
             if (!_paused) Engine.Process(report, NowMs);
         }
     }
