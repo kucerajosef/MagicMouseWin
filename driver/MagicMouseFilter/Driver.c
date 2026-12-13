@@ -220,6 +220,31 @@ FilterEvtCleanup(_In_ WDFOBJECT Object)
     }
 }
 
+/* Record a channel handle. Caller holds g.Lock. */
+static VOID
+SetChannelLocked(_In_ PFILTER_CONTEXT ctx, _In_ L2CAP_CHANNEL_HANDLE handle, _In_ BOOLEAN isInterrupt)
+{
+    if (isInterrupt) {
+        if (ctx->InterruptChannel == handle) {
+            return;
+        }
+        if (ctx->ControlChannel == handle) {
+            ctx->ControlChannel = NULL;   /* an earlier guess was wrong */
+        }
+        ctx->InterruptChannel = handle;
+        g.ActiveFilter = ctx->Device;
+        g.Generation++;                   /* tells the app to (re)enable multi-touch */
+        g.ReportsSeen = 0;
+        g.Count = 0;
+    } else {
+        if (ctx->ControlChannel == handle || ctx->InterruptChannel == handle) {
+            return;
+        }
+        ctx->ControlChannel = handle;
+    }
+}
+
+/* A channel was opened (classic or enhanced L2CAP open, or its response). */
 static VOID
 FilterRememberChannel(_In_ PFILTER_CONTEXT ctx,
                       _In_ L2CAP_CHANNEL_HANDLE handle,
@@ -231,17 +256,52 @@ FilterRememberChannel(_In_ PFILTER_CONTEXT ctx,
         ctx->BtAddress = addr;
     }
     /* HID opens the control channel before the interrupt channel, so when the
-     * PSM isn't filled in (some response BRBs), use the order instead. */
+     * PSM isn't filled in (response BRBs share it with Response), use the order. */
     if (psm == HID_PSM_CONTROL || (psm != HID_PSM_INTERRUPT && ctx->ControlChannel == NULL)) {
-        ctx->ControlChannel = handle;
+        SetChannelLocked(ctx, handle, FALSE);
     } else {
-        ctx->InterruptChannel = handle;
-        g.ActiveFilter = ctx->Device;
-        g.Generation++;
-        g.ReportsSeen = 0;
-        g.Count = 0;
+        SetChannelLocked(ctx, handle, TRUE);
     }
     WdfSpinLockRelease(g.Lock);
+}
+
+/*
+ * Learn channels from the HIDP header of the traffic itself, in case the
+ * channels were opened in a way we didn't see:
+ *   DATA|Input (0xA1) only travels on the interrupt channel;
+ *   HANDSHAKE (0x0), HID_CONTROL (0x1), GET/SET_REPORT (0x4/0x5),
+ *   GET/SET_PROTOCOL (0x6/0x7) and SET_IDLE (0x9) only on the control channel.
+ */
+static VOID
+FilterLearnFromTraffic(_In_ PFILTER_CONTEXT ctx, _In_ L2CAP_CHANNEL_HANDLE handle, _In_ UCHAR header)
+{
+    UCHAR type = (UCHAR)(header >> 4);
+
+    if (handle == NULL) {
+        return;
+    }
+    if (header == HIDP_DATA_INPUT) {
+        WdfSpinLockAcquire(g.Lock);
+        SetChannelLocked(ctx, handle, TRUE);
+        WdfSpinLockRelease(g.Lock);
+    } else if (type == 0x0 || type == 0x1 || type == 0x4 || type == 0x5 ||
+               type == 0x6 || type == 0x7 || type == 0x9) {
+        WdfSpinLockAcquire(g.Lock);
+        SetChannelLocked(ctx, handle, FALSE);
+        WdfSpinLockRelease(g.Lock);
+    }
+}
+
+static PUCHAR
+AclBuffer(_In_ struct _BRB_L2CA_ACL_TRANSFER *t)
+{
+    if (t->Buffer != NULL) {
+        return (PUCHAR)t->Buffer;
+    }
+    if (t->BufferMDL != NULL) {
+        return (PUCHAR)MmGetSystemAddressForMdlSafe(t->BufferMDL, NormalPagePriority | MdlMappingNoExecute);
+    }
+    return NULL;
 }
 
 static VOID
@@ -357,18 +417,27 @@ FilterBrbCompletion(_In_ WDFREQUEST Request,
             }
             break;
         }
+        case BRB_L2CA_OPEN_ENHANCED_CHANNEL:
+        case BRB_L2CA_OPEN_ENHANCED_CHANNEL_RESPONSE: {
+            /* Used by the HID stack since Windows 8; same leading fields. */
+            struct _BRB_L2CA_OPEN_ENHANCED_CHANNEL *oc = (struct _BRB_L2CA_OPEN_ENHANCED_CHANNEL *)hdr;
+            if (oc->ChannelHandle != NULL &&
+                (hdr->Type == BRB_L2CA_OPEN_ENHANCED_CHANNEL || oc->Response == CONNECT_RSP_RESULT_SUCCESS)) {
+                FilterRememberChannel(ctx, oc->ChannelHandle, oc->Psm, oc->BtAddress);
+            }
+            break;
+        }
         case BRB_L2CA_ACL_TRANSFER: {
             struct _BRB_L2CA_ACL_TRANSFER *t = (struct _BRB_L2CA_ACL_TRANSFER *)hdr;
             if (t->TransferFlags & ACL_TRANSFER_DIRECTION_IN) {
                 /* bthddi.h: on completion BufferSize holds the bytes actually
                  * read; RemainingBufferSize the unused part of the buffer. */
                 ULONG len = t->BufferSize;
-                PUCHAR buf = (PUCHAR)t->Buffer;
-                if (buf == NULL && t->BufferMDL != NULL) {
-                    buf = (PUCHAR)MmGetSystemAddressForMdlSafe(t->BufferMDL, NormalPagePriority | MdlMappingNoExecute);
-                }
-                if (buf != NULL) {
-                    ULONG newLen = FilterProcessInbound(ctx, buf, len);
+                PUCHAR buf = AclBuffer(t);
+                if (buf != NULL && len > 0) {
+                    ULONG newLen;
+                    FilterLearnFromTraffic(ctx, t->ChannelHandle, buf[0]);
+                    newLen = FilterProcessInbound(ctx, buf, len);
                     if (newLen != 0 && newLen < len) {
                         t->RemainingBufferSize += len - newLen;
                         t->BufferSize = newLen;
@@ -408,9 +477,22 @@ FilterEvtIoInternalDeviceControl(_In_ WDFQUEUE Queue,
             switch (hdr->Type) {
             case BRB_L2CA_OPEN_CHANNEL:
             case BRB_L2CA_OPEN_CHANNEL_RESPONSE:
-            case BRB_L2CA_ACL_TRANSFER:
+            case BRB_L2CA_OPEN_ENHANCED_CHANNEL:
+            case BRB_L2CA_OPEN_ENHANCED_CHANNEL_RESPONSE:
                 watch = TRUE;
                 break;
+            case BRB_L2CA_ACL_TRANSFER: {
+                struct _BRB_L2CA_ACL_TRANSFER *t = (struct _BRB_L2CA_ACL_TRANSFER *)hdr;
+                if (t->TransferFlags & ACL_TRANSFER_DIRECTION_IN) {
+                    watch = TRUE;   /* data arrives on completion */
+                } else if (t->BufferSize > 0) {
+                    PUCHAR buf = AclBuffer(t);
+                    if (buf != NULL) {
+                        FilterLearnFromTraffic(ctx, t->ChannelHandle, buf[0]);
+                    }
+                }
+                break;
+            }
             case BRB_L2CA_CLOSE_CHANNEL:
                 FilterForgetChannel(ctx, ((struct _BRB_L2CA_CLOSE_CHANNEL *)hdr)->ChannelHandle);
                 break;
@@ -674,7 +756,8 @@ ControlEvtIoDeviceControl(_In_ WDFQUEUE Queue,
             WdfSpinLockAcquire(g.Lock);
             if (g.ActiveFilter != NULL) {
                 PFILTER_CONTEXT ctx = FilterGetContext(g.ActiveFilter);
-                out->Connected = (ctx->ControlChannel != NULL && ctx->InterruptChannel != NULL);
+                out->Channels = (ctx->ControlChannel != NULL ? MMF_CHANNEL_CONTROL : 0) |
+                                (ctx->InterruptChannel != NULL ? MMF_CHANNEL_INTERRUPT : 0);
             }
             out->Generation = g.Generation;
             out->Flags = g.Flags;

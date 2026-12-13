@@ -9,7 +9,7 @@
 #define MMF_SYMLINK_NAME L"\\DosDevices\\MagicMouseFilter"
 /* User mode opens: \\.\MagicMouseFilter */
 
-#define MMF_VERSION 1
+#define MMF_VERSION 2
 
 #define MMF_IOCTL(fn) CTL_CODE(FILE_DEVICE_UNKNOWN, 0x800 + (fn), METHOD_BUFFERED, FILE_ANY_ACCESS)
 
@@ -35,9 +35,12 @@
 /* Largest report handed to user mode by one ReadFile. */
 #define MMF_MAX_REPORT 128
 
+#define MMF_CHANNEL_CONTROL   0x1
+#define MMF_CHANNEL_INTERRUPT 0x2
+
 typedef struct _MMF_INFO {
     ULONG Version;
-    ULONG Connected;     /* both HID L2CAP channels are open */
+    ULONG Channels;      /* MMF_CHANNEL_*: which HID L2CAP channels are known */
     ULONG Generation;    /* +1 every time the interrupt channel (re)opens */
     ULONG Flags;
     ULONG ReportsSeen;   /* reports queued for user mode since the last connect */

@@ -32,7 +32,7 @@ public sealed class DeviceService : IDisposable
         var i = Info;
         return $"App {typeof(DeviceService).Assembly.GetName().Version} | state {State}" +
                (LastError is null ? "" : $" ({LastError})") + "\r\n" +
-               $"Driver v{i.Version}, channels {(i.Connected ? "open" : "not open")}, generation {i.Generation}, " +
+               $"Driver v{i.Version}, control channel {(i.HasControl ? "yes" : "no")}, interrupt channel {(i.HasInterrupt ? "yes" : "no")}, generation {i.Generation}, " +
                $"flags 0x{i.Flags:X}, driver reports {i.ReportsSeen}, dropped {i.Dropped}\r\n" +
                $"App reports {Reports}, touch reports {TouchReports}, enable attempts {EnableAttempts}";
     }

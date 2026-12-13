@@ -49,8 +49,9 @@ public sealed class TrayApp : ApplicationContext
     {
         ServiceState.NoDriver => "driver not installed or no Magic Mouse paired",
         ServiceState.DriverBusy => "driver in use by another program",
-        ServiceState.VersionMismatch => "driver/app version mismatch: " + s.LastError,
-        ServiceState.Disconnected => "mouse not connected",
+        ServiceState.VersionMismatch => "driver and app don't match (" + s.LastError + "): run install.ps1 from the same download",
+        ServiceState.Disconnected when s.Info.HasInterrupt => "mouse connected, but its control channel is unknown: switch the mouse off and on",
+        ServiceState.Disconnected => "mouse not connected (switch it on, or off and on)",
         ServiceState.Enabling => "enabling multi-touch…",
         ServiceState.EnableFailed => "could not enable multi-touch: " + s.LastError,
         ServiceState.NoTouchData => "connected, but the mouse sends no touch data (multi-touch not enabled)",
