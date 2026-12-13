@@ -175,4 +175,8 @@ installer/                 Inno Setup script
 
 ---
 
+## License
+
+[MIT](LICENSE). The software comes without warranty: it installs a kernel driver, so use it at your own risk.
+
 Apple, Magic Mouse and Boot Camp are trademarks of Apple Inc. This project is not affiliated with or endorsed by Apple.

@@ -37,6 +37,7 @@ jobs:
             Where-Object FullName -match 'Release' | Copy-Item -Destination pkg/
           Copy-Item scripts/*.ps1 pkg/
           Copy-Item README.md pkg/
+          Copy-Item LICENSE pkg/LICENSE.txt
           Get-ChildItem pkg
 
       - uses: actions/upload-artifact@v4

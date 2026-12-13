@@ -48,6 +48,7 @@ Name: autostart; Description: "Start MagicMouseWin when I sign in (scrolling and
 
 [Files]
 Source: "{#AppDir}\MagicMouseWin.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "{#DriverDir}\MagicMouseFilter.sys"; DestDir: "{app}\driver"; Flags: ignoreversion
 Source: "{#DriverDir}\MagicMouseFilter.cer"; DestDir: "{app}\driver"; Flags: ignoreversion
 Source: "..\scripts\install.ps1"; DestDir: "{app}\driver"; Flags: ignoreversion
