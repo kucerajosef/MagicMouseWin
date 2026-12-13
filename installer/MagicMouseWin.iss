@@ -236,11 +236,9 @@ begin
     R := RunPs('setup-driver.ps1');
     DriverOk := R = 0;
     if R = 2 then
-      SuppressibleMsgBox('The driver was installed, but Windows reported a problem:' + #13#10#13#10 + ResultText +
-        #13#10#13#10 + 'Full log: ' + LogPath, mbError, MB_OK, IDOK)
+      SuppressibleMsgBox('The driver was installed, but Windows reported a problem:' + #13#10#13#10 + ResultText + #13#10#13#10 + 'Full log: ' + LogPath, mbError, MB_OK, IDOK)
     else if R <> 0 then
-      SuppressibleMsgBox('The driver couldn''t be installed:' + #13#10#13#10 + ResultText +
-        #13#10#13#10 + 'Full log: ' + LogPath, mbError, MB_OK, IDOK);
+      SuppressibleMsgBox('The driver couldn''t be installed:' + #13#10#13#10 + ResultText + #13#10#13#10 + 'Full log: ' + LogPath, mbError, MB_OK, IDOK);
   end;
 end;
 
