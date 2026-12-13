@@ -37,14 +37,16 @@ Enable it and reboot:   bcdedit /set testsigning on
 
 # 2. Copy the binary and register the kernel service.
 $target = Join-Path $env:SystemRoot "System32\drivers\$ServiceName.sys"
-$existing = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+$existing = Test-ServiceExists $ServiceName
 Copy-Item $DriverPath $target -Force
 if (-not $existing) {
     & sc.exe create $ServiceName type= kernel start= demand error= normal binPath= "System32\drivers\$ServiceName.sys" DisplayName= "Magic Mouse filter" | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'sc.exe create failed' }
 }
 
-# 3. Attach as a lower filter to the mouse's Bluetooth HID device.
+# 3. Attach as a lower filter to the mouse's Bluetooth HID device, after removing filters
+#    left behind by other (uninstalled) Magic Mouse tools.
+[void](Remove-DanglingFilters)
 $changed = [MmfSetupApi]::Update($DevicePattern, $ServiceName, $true)
 $all = Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -match $DevicePattern }
 if (-not $all) {
@@ -53,7 +55,7 @@ if (-not $all) {
 Write-Host "Filter attached to: $($all.InstanceId -join ', ')"
 
 # 4. Restart the device so the filter loads (a file in use is also replaced this way).
-Restart-MagicMouse ($all | Where-Object Status -eq 'OK' | ForEach-Object InstanceId)
+Restart-MagicMouse (Get-PresentMagicMouse)
 
 Write-Host ''
 Write-Host 'Done. Start MagicMouseWin.exe; the tray icon should say "active".'

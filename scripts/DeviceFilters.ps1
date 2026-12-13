@@ -79,6 +79,39 @@ public static class MmfSetupApi
 }
 '@
 
+# Lower filters on the mouse whose driver service no longer exists (for example left behind by
+# an uninstalled Magic Mouse utility). Windows can't start a device with a missing filter: the
+# mouse then shows "driver error". Removes them and returns their names.
+function Remove-DanglingFilters {
+    $removed = @()
+    $devices = Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -match $DevicePattern }
+    foreach ($dev in $devices) {
+        $filters = (Get-PnpDeviceProperty -InstanceId $dev.InstanceId -KeyName DEVPKEY_Device_LowerFilters -ErrorAction SilentlyContinue).Data
+        foreach ($f in @($filters)) {
+            if (-not $f) { continue }
+            if (-not (Test-ServiceExists $f)) {
+                Write-Warning "Removing leftover filter '$f' from the mouse (its driver is not installed)."
+                [void][MmfSetupApi]::Update($DevicePattern, $f, $false)
+                $removed += $f
+            }
+        }
+    }
+    return $removed
+}
+
+# Instance ids of matching mice that are present (working or failed), so they can be restarted.
+function Get-PresentMagicMouse {
+    Get-PnpDevice -ErrorAction SilentlyContinue |
+        Where-Object { $_.InstanceId -match $DevicePattern -and $_.Status -in 'OK', 'Error', 'Degraded' } |
+        ForEach-Object InstanceId
+}
+
+# True if a service (driver) with this name is registered. The registry is used because
+# Get-Service doesn't reliably see kernel drivers in Windows PowerShell 5.1.
+function Test-ServiceExists([string]$Name) {
+    Test-Path -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$Name"
+}
+
 function Restart-MagicMouse([string[]]$InstanceIds) {
     foreach ($id in $InstanceIds) {
         Write-Host "Restarting $id"
