@@ -91,7 +91,7 @@ public sealed class TrayApp : ApplicationContext
         _ => s.State.ToString(),
     };
 
-    private static void OpenKoFi()
+    internal static void OpenKoFi()
     {
         try
         {
