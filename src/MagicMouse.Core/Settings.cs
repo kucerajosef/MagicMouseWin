@@ -32,6 +32,8 @@ public sealed class Settings
     /// touch reports back into normal mouse reports. Needs the app running.
     /// </summary>
     public bool AppMovesCursor { get; set; } = true;
+    /// <summary>Cursor speed multiplier when the app moves the cursor, 0.1 .. 2.</summary>
+    public double PointerSpeed { get; set; } = 0.5;
 
     // Clicks
     public bool MiddleClick { get; set; }

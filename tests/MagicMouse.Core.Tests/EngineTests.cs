@@ -12,6 +12,7 @@ public class EngineTests
         OneFingerSwipeBackForward = false,
         TwoFingerSwipeDesktops = false,
         ScrollAcceleration = 0,
+        PointerSpeed = 1,
     };
 
     [Fact]
@@ -219,6 +220,17 @@ public class EngineTests
         rig.SendRaw(Mm1.Report(0, 0, true, false, new F(1, 80, 0)));
         rig.SendRaw(Mm1.Report(0, 0, false, false, new F(1, 80, 0)));
         Assert.Equal("LeftDown,LeftUp", string.Join(",", rig.Out.Events));
+    }
+
+    [Fact]
+    public void Cursor_speed_scales_movement_and_keeps_fractions()
+    {
+        var s = Quiet();
+        s.PointerSpeed = 0.5;
+        var rig = new Rig(s);
+        for (int i = 0; i < 4; i++)
+            rig.SendRaw(Mm1.Report(3, -1, false, false, new F(1, 80, 0)));
+        Assert.Equal((6, -2), (rig.Out.MoveX, rig.Out.MoveY));
     }
 
     [Fact]

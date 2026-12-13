@@ -43,6 +43,7 @@ public sealed class GestureEngine
     private double _lastTick;
 
     private double _lastMoveT = double.NegativeInfinity;
+    private double _moveRemX, _moveRemY;   // sub-pixel remainder of scaled cursor movement
 
     // Buttons (only used when HandlesButtons)
     private bool _hwLeft, _hwRight;
@@ -81,6 +82,17 @@ public sealed class GestureEngine
         }
     }
 
+    private void MoveCursor(int dx, int dy)
+    {
+        double k = Math.Clamp(_s.PointerSpeed, 0.1, 2);
+        _moveRemX += dx * k;
+        _moveRemY += dy * k;
+        int ix = (int)Math.Truncate(_moveRemX), iy = (int)Math.Truncate(_moveRemY);
+        _moveRemX -= ix;
+        _moveRemY -= iy;
+        if (ix != 0 || iy != 0) _out.Move(ix, iy);
+    }
+
     /// <param name="gestures">False while paused: only the pointer and plain clicks are handled.</param>
     public void Process(MouseReport r, double t, bool gestures = true)
     {
@@ -89,7 +101,7 @@ public sealed class GestureEngine
             // Touch reports carry the movement once multi-touch is on; Windows
             // never sees them as mouse input, so move the cursor here.
             if (_s.AppMovesCursor && r.HasTouchData && (r.Dx != 0 || r.Dy != 0))
-                _out.Move(r.Dx, r.Dy);
+                MoveCursor(r.Dx, r.Dy);
 
             double move = Math.Abs(r.Dx) + Math.Abs(r.Dy);
             if (move > 2) _lastMoveT = t;
