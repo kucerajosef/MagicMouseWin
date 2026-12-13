@@ -1,0 +1,43 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Unit tests (gesture engine)
+        run: dotnet test tests/MagicMouse.Core.Tests -c Release
+
+      - name: Build driver (KMDF, WDK)
+        run: msbuild driver/MagicMouseFilter/MagicMouseFilter.vcxproj /p:Configuration=Release /p:Platform=x64 /m
+
+      - name: Publish app
+        run: dotnet publish src/MagicMouse.App -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o out/app
+
+      - name: Collect package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory pkg | Out-Null
+          Copy-Item out/app/MagicMouseWin.exe pkg/
+          Get-ChildItem driver/MagicMouseFilter -Recurse -Include MagicMouseFilter.sys, *.cer |
+            Where-Object FullName -match 'Release' | Copy-Item -Destination pkg/
+          Copy-Item scripts/*.ps1 pkg/
+          Copy-Item README.md pkg/
+          Get-ChildItem pkg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MagicMouseWin-x64
+          path: pkg/

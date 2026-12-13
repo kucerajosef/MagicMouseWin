@@ -1,0 +1,736 @@
+/*
+ * MagicMouseFilter - KMDF lower filter for the Apple Magic Mouse (Bluetooth).
+ *
+ * Device stack (one Bluetooth HID device):
+ *
+ *     HidClass + HidBth   (Windows' Bluetooth HID minidriver, FDO)
+ *     MagicMouseFilter    <-- this driver (lower filter)
+ *     BthEnum             (Bluetooth profile PDO, L2CAP via BRBs)
+ *
+ * HidBth talks to the mouse with IOCTL_INTERNAL_BTH_SUBMIT_BRB requests. We:
+ *   1. watch L2CAP channel opens/closes to learn the HID control (PSM 0x11)
+ *      and interrupt (PSM 0x13) channel handles;
+ *   2. look at every inbound ACL transfer. Input reports look like
+ *      A1 <report id> <data...>. Magic Mouse reports 0x10 (plain mouse),
+ *      0x29 (MM1 multi-touch) and 0x12 (MM2) are copied to a ring buffer
+ *      that the tray app reads through \\.\MagicMouseFilter;
+ *   3. rewrite 0x29 into a standard 0x10 report before HidBth sees it. In
+ *      multi-touch mode the mouse stops sending 0x10, and Windows would drop
+ *      0x29 because the mouse's HID descriptor doesn't declare it. Without
+ *      this the cursor would freeze;
+ *   4. on request, send a SET_REPORT(Feature) on the control channel. That is
+ *      how multi-touch reporting is switched on (0xD7 0x01 on MM1).
+ *
+ * The decoding mirrors the Linux driver drivers/hid/hid-magicmouse.c.
+ */
+
+#include <ntddk.h>
+#include <wdf.h>
+#include <initguid.h>
+#include <bthdef.h>
+#include <ntintsafe.h>
+#include <bthguid.h>
+#include <bthioctl.h>
+#include <bthddi.h>
+#include "Public.h"
+
+#define MMF_TAG 'fMMg'
+
+#ifndef ACL_TRANSFER_DIRECTION_OUT
+#define ACL_TRANSFER_DIRECTION_OUT 0x00000000
+#endif
+
+#define HID_PSM_CONTROL   0x0011
+#define HID_PSM_INTERRUPT 0x0013
+
+#define HIDP_DATA_INPUT        0xA1   /* DATA | Input */
+#define HIDP_SET_REPORT_FEATURE 0x53  /* SET_REPORT | Feature */
+
+#define MM1_STD_REPORT_ID   0x10
+#define MM1_TOUCH_REPORT_ID 0x29
+#define MM2_REPORT_ID       0x12
+
+#define RING_SIZE 64
+
+DRIVER_INITIALIZE DriverEntry;
+EVT_WDF_DRIVER_DEVICE_ADD FilterEvtDeviceAdd;
+EVT_WDF_OBJECT_CONTEXT_CLEANUP FilterEvtCleanup;
+EVT_WDF_IO_QUEUE_IO_INTERNAL_DEVICE_CONTROL FilterEvtIoInternalDeviceControl;
+EVT_WDF_REQUEST_COMPLETION_ROUTINE FilterBrbCompletion;
+EVT_WDF_IO_QUEUE_IO_DEVICE_CONTROL ControlEvtIoDeviceControl;
+EVT_WDF_IO_QUEUE_IO_READ ControlEvtIoRead;
+EVT_WDF_FILE_CLEANUP ControlEvtFileCleanup;
+
+typedef struct _FILTER_CONTEXT {
+    WDFDEVICE Device;
+    WDFIOTARGET Target;
+    BTH_PROFILE_DRIVER_INTERFACE BthIf;
+    BOOLEAN HaveBthIf;
+    BTH_ADDR BtAddress;
+    L2CAP_CHANNEL_HANDLE ControlChannel;   /* protected by g.Lock */
+    L2CAP_CHANNEL_HANDLE InterruptChannel; /* protected by g.Lock */
+} FILTER_CONTEXT, *PFILTER_CONTEXT;
+WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(FILTER_CONTEXT, FilterGetContext)
+
+typedef struct _MMF_REPORT {
+    ULONG Length;
+    UCHAR Data[MMF_MAX_REPORT];
+} MMF_REPORT;
+
+typedef struct _MMF_GLOBALS {
+    WDFSPINLOCK Lock;          /* everything below except CountLock / FilterCount */
+    WDFWAITLOCK CountLock;
+    ULONG FilterCount;         /* protected by CountLock */
+    WDFDEVICE ControlDevice;   /* protected by CountLock */
+    WDFQUEUE ReadQueue;        /* manual queue of pending ReadFile requests */
+    WDFDEVICE ActiveFilter;
+    ULONG Flags;
+    ULONG Generation;
+    ULONG ReportsSeen;
+    ULONG Dropped;
+    ULONG Head;
+    ULONG Count;
+    MMF_REPORT Ring[RING_SIZE];
+} MMF_GLOBALS;
+
+static MMF_GLOBALS g;
+
+/* SYSTEM + Administrators: all access; Everyone: read/write (the app runs unelevated). */
+DECLARE_CONST_UNICODE_STRING(g_ControlSddl, L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;WD)");
+
+static NTSTATUS ControlDeviceCreate(_In_ WDFDRIVER Driver);
+static VOID DrainReads(VOID);
+
+/* ------------------------------------------------------------------------ */
+/* Driver entry                                                              */
+/* ------------------------------------------------------------------------ */
+
+NTSTATUS
+DriverEntry(_In_ PDRIVER_OBJECT DriverObject, _In_ PUNICODE_STRING RegistryPath)
+{
+    WDF_DRIVER_CONFIG config;
+    WDFDRIVER driver;
+    NTSTATUS status;
+
+    RtlZeroMemory(&g, sizeof(g));
+    g.Flags = MMF_DEFAULT_FLAGS;
+
+    WDF_DRIVER_CONFIG_INIT(&config, FilterEvtDeviceAdd);
+    status = WdfDriverCreate(DriverObject, RegistryPath, WDF_NO_OBJECT_ATTRIBUTES, &config, &driver);
+    if (!NT_SUCCESS(status)) {
+        return status;
+    }
+
+    status = WdfSpinLockCreate(WDF_NO_OBJECT_ATTRIBUTES, &g.Lock);
+    if (!NT_SUCCESS(status)) {
+        return status;
+    }
+    return WdfWaitLockCreate(WDF_NO_OBJECT_ATTRIBUTES, &g.CountLock);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Filter device                                                             */
+/* ------------------------------------------------------------------------ */
+
+NTSTATUS
+FilterEvtDeviceAdd(_In_ WDFDRIVER Driver, _Inout_ PWDFDEVICE_INIT DeviceInit)
+{
+    WDF_OBJECT_ATTRIBUTES attributes;
+    WDF_IO_QUEUE_CONFIG queueConfig;
+    WDFDEVICE device;
+    PFILTER_CONTEXT ctx;
+    NTSTATUS status;
+
+    WdfFdoInitSetFilter(DeviceInit);
+
+    WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attributes, FILTER_CONTEXT);
+    attributes.EvtCleanupCallback = FilterEvtCleanup;
+
+    status = WdfDeviceCreate(&DeviceInit, &attributes, &device);
+    if (!NT_SUCCESS(status)) {
+        return status;
+    }
+
+    ctx = FilterGetContext(device);
+    ctx->Device = device;
+    ctx->Target = WdfDeviceGetIoTarget(device);
+
+    /* Profile driver interface: BRB allocation for the SET_REPORT we send. */
+    status = WdfFdoQueryForInterface(device,
+                                     &GUID_BTHDDI_PROFILE_DRIVER_INTERFACE,
+                                     (PINTERFACE)&ctx->BthIf,
+                                     sizeof(ctx->BthIf),
+                                     BTHDDI_PROFILE_DRIVER_INTERFACE_VERSION_FOR_QI,
+                                     NULL);
+    ctx->HaveBthIf = NT_SUCCESS(status);
+    /* Not fatal: without it we only lose the ability to enable multi-touch. */
+
+    /* Everything except internal IOCTLs is forwarded automatically by KMDF. */
+    WDF_IO_QUEUE_CONFIG_INIT_DEFAULT_QUEUE(&queueConfig, WdfIoQueueDispatchParallel);
+    queueConfig.EvtIoInternalDeviceControl = FilterEvtIoInternalDeviceControl;
+    queueConfig.PowerManaged = WdfFalse;
+
+    status = WdfIoQueueCreate(device, &queueConfig, WDF_NO_OBJECT_ATTRIBUTES, WDF_NO_HANDLE);
+    if (!NT_SUCCESS(status)) {
+        return status;
+    }
+
+    WdfWaitLockAcquire(g.CountLock, NULL);
+    if (g.FilterCount == 0) {
+        status = ControlDeviceCreate(Driver);
+    }
+    if (NT_SUCCESS(status)) {
+        g.FilterCount++;
+    }
+    WdfWaitLockRelease(g.CountLock);
+
+    /* A missing control device only disables the app; the mouse keeps working. */
+    return STATUS_SUCCESS;
+}
+
+VOID
+FilterEvtCleanup(_In_ WDFOBJECT Object)
+{
+    WDFDEVICE device = (WDFDEVICE)Object;
+    PFILTER_CONTEXT ctx = FilterGetContext(device);
+    WDFDEVICE controlToDelete = NULL;
+
+    WdfSpinLockAcquire(g.Lock);
+    if (g.ActiveFilter == device) {
+        g.ActiveFilter = NULL;
+    }
+    ctx->ControlChannel = NULL;
+    ctx->InterruptChannel = NULL;
+    WdfSpinLockRelease(g.Lock);
+
+    if (ctx->HaveBthIf && ctx->BthIf.Interface.InterfaceDereference != NULL) {
+        ctx->BthIf.Interface.InterfaceDereference(ctx->BthIf.Interface.Context);
+        ctx->HaveBthIf = FALSE;
+    }
+
+    WdfWaitLockAcquire(g.CountLock, NULL);
+    if (g.FilterCount > 0 && --g.FilterCount == 0) {
+        controlToDelete = g.ControlDevice;
+        g.ControlDevice = NULL;
+    }
+    WdfWaitLockRelease(g.CountLock);
+
+    if (controlToDelete != NULL) {
+        WdfObjectDelete(controlToDelete);
+    }
+}
+
+static VOID
+FilterRememberChannel(_In_ PFILTER_CONTEXT ctx,
+                      _In_ L2CAP_CHANNEL_HANDLE handle,
+                      _In_ USHORT psm,
+                      _In_ BTH_ADDR addr)
+{
+    WdfSpinLockAcquire(g.Lock);
+    if (addr != 0) {
+        ctx->BtAddress = addr;
+    }
+    /* HID opens the control channel before the interrupt channel, so when the
+     * PSM isn't filled in (some response BRBs), use the order instead. */
+    if (psm == HID_PSM_CONTROL || (psm != HID_PSM_INTERRUPT && ctx->ControlChannel == NULL)) {
+        ctx->ControlChannel = handle;
+    } else {
+        ctx->InterruptChannel = handle;
+        g.ActiveFilter = ctx->Device;
+        g.Generation++;
+        g.ReportsSeen = 0;
+        g.Count = 0;
+    }
+    WdfSpinLockRelease(g.Lock);
+}
+
+static VOID
+FilterForgetChannel(_In_ PFILTER_CONTEXT ctx, _In_ L2CAP_CHANNEL_HANDLE handle)
+{
+    if (handle == NULL) {
+        return;
+    }
+    WdfSpinLockAcquire(g.Lock);
+    if (ctx->ControlChannel == handle) {
+        ctx->ControlChannel = NULL;
+    }
+    if (ctx->InterruptChannel == handle) {
+        ctx->InterruptChannel = NULL;
+    }
+    WdfSpinLockRelease(g.Lock);
+}
+
+/* Queue a copy of an input report (starting at the report id) for user mode. */
+static VOID
+RingPush(_In_reads_bytes_(len) const UCHAR *data, _In_ ULONG len)
+{
+    MMF_REPORT *slot;
+
+    if (len > MMF_MAX_REPORT) {
+        len = MMF_MAX_REPORT;
+    }
+
+    WdfSpinLockAcquire(g.Lock);
+    if (g.Count == RING_SIZE) {
+        /* Overwrite the oldest report: fresh touch data matters more. */
+        g.Head = (g.Head + 1) % RING_SIZE;
+        g.Count--;
+        g.Dropped++;
+    }
+    slot = &g.Ring[(g.Head + g.Count) % RING_SIZE];
+    slot->Length = len;
+    RtlCopyMemory(slot->Data, data, len);
+    g.Count++;
+    g.ReportsSeen++;
+    WdfSpinLockRelease(g.Lock);
+}
+
+/*
+ * Examine (and maybe rewrite) one inbound L2CAP transfer.
+ * Returns the new payload length if it was rewritten, 0 otherwise.
+ */
+static ULONG
+FilterProcessInbound(_In_ PFILTER_CONTEXT ctx, _Inout_updates_bytes_(len) PUCHAR buf, _In_ ULONG len)
+{
+    ULONG flags;
+    UCHAR id;
+
+    if (len < 2 || buf[0] != HIDP_DATA_INPUT) {
+        return 0;
+    }
+    id = buf[1];
+    if (id != MM1_STD_REPORT_ID && id != MM1_TOUCH_REPORT_ID && id != MM2_REPORT_ID) {
+        return 0;
+    }
+
+    WdfSpinLockAcquire(g.Lock);
+    flags = g.Flags;
+    if (g.ActiveFilter == NULL) {
+        g.ActiveFilter = ctx->Device;
+    }
+    WdfSpinLockRelease(g.Lock);
+
+    RingPush(buf + 1, len - 1);
+
+    if (id == MM1_TOUCH_REPORT_ID && (flags & MMF_FLAG_TRANSLATE) && len >= 1 + 6) {
+        /* data[0]=0x29, data[1]=dx low 8, data[2]=dy low 8,
+         * data[3]: bit0 left, bit1 right, bits2-3 dx high, bits4-5 dy high. */
+        const UCHAR *d = buf + 1;
+        LONG dx = (LONG)(((ULONG)(d[3] & 0x0C) << 28) | ((ULONG)d[1] << 22)) >> 22;
+        LONG dy = (LONG)(((ULONG)(d[3] & 0x30) << 26) | ((ULONG)d[2] << 22)) >> 22;
+        UCHAR buttons = (flags & MMF_FLAG_SUPPRESS_BUTTONS) ? 0 : (UCHAR)(d[3] & 0x03);
+
+        /* Standard MM1 report 0x10: buttons(2 bits + pad), X int16, Y int16. */
+        buf[1] = MM1_STD_REPORT_ID;
+        buf[2] = buttons;
+        buf[3] = (UCHAR)(dx & 0xFF);
+        buf[4] = (UCHAR)((dx >> 8) & 0xFF);
+        buf[5] = (UCHAR)(dy & 0xFF);
+        buf[6] = (UCHAR)((dy >> 8) & 0xFF);
+        return 7;
+    }
+
+    if (id == MM1_STD_REPORT_ID && (flags & MMF_FLAG_SUPPRESS_BUTTONS) && len >= 3) {
+        buf[2] &= (UCHAR)~0x03;
+    }
+    return 0;
+}
+
+VOID
+FilterBrbCompletion(_In_ WDFREQUEST Request,
+                    _In_ WDFIOTARGET Target,
+                    _In_ PWDF_REQUEST_COMPLETION_PARAMS Params,
+                    _In_ WDFCONTEXT Context)
+{
+    BRB_HEADER *hdr = (BRB_HEADER *)Context;
+    PFILTER_CONTEXT ctx = FilterGetContext(WdfIoTargetGetDevice(Target));
+    NTSTATUS status = Params->IoStatus.Status;
+
+    if (NT_SUCCESS(status) && hdr != NULL) {
+        switch (hdr->Type) {
+        case BRB_L2CA_OPEN_CHANNEL:
+        case BRB_L2CA_OPEN_CHANNEL_RESPONSE: {
+            struct _BRB_L2CA_OPEN_CHANNEL *oc = (struct _BRB_L2CA_OPEN_CHANNEL *)hdr;
+            if (oc->ChannelHandle != NULL &&
+                (hdr->Type == BRB_L2CA_OPEN_CHANNEL || oc->Response == CONNECT_RSP_RESULT_SUCCESS)) {
+                FilterRememberChannel(ctx, oc->ChannelHandle, oc->Psm, oc->BtAddress);
+            }
+            break;
+        }
+        case BRB_L2CA_ACL_TRANSFER: {
+            struct _BRB_L2CA_ACL_TRANSFER *t = (struct _BRB_L2CA_ACL_TRANSFER *)hdr;
+            if (t->TransferFlags & ACL_TRANSFER_DIRECTION_IN) {
+                /* bthddi.h: on completion BufferSize holds the bytes actually
+                 * read; RemainingBufferSize the unused part of the buffer. */
+                ULONG len = t->BufferSize;
+                PUCHAR buf = (PUCHAR)t->Buffer;
+                if (buf == NULL && t->BufferMDL != NULL) {
+                    buf = (PUCHAR)MmGetSystemAddressForMdlSafe(t->BufferMDL, NormalPagePriority | MdlMappingNoExecute);
+                }
+                if (buf != NULL) {
+                    ULONG newLen = FilterProcessInbound(ctx, buf, len);
+                    if (newLen != 0 && newLen < len) {
+                        t->RemainingBufferSize += len - newLen;
+                        t->BufferSize = newLen;
+                    }
+                    DrainReads();
+                }
+            }
+            break;
+        }
+        default:
+            break;
+        }
+    }
+
+    WdfRequestComplete(Request, status);
+}
+
+VOID
+FilterEvtIoInternalDeviceControl(_In_ WDFQUEUE Queue,
+                                 _In_ WDFREQUEST Request,
+                                 _In_ size_t OutputBufferLength,
+                                 _In_ size_t InputBufferLength,
+                                 _In_ ULONG IoControlCode)
+{
+    WDFDEVICE device = WdfIoQueueGetDevice(Queue);
+    PFILTER_CONTEXT ctx = FilterGetContext(device);
+    BRB_HEADER *hdr = NULL;
+    BOOLEAN watch = FALSE;
+
+    UNREFERENCED_PARAMETER(OutputBufferLength);
+    UNREFERENCED_PARAMETER(InputBufferLength);
+
+    if (IoControlCode == IOCTL_INTERNAL_BTH_SUBMIT_BRB) {
+        PIRP irp = WdfRequestWdmGetIrp(Request);
+        hdr = (BRB_HEADER *)IoGetCurrentIrpStackLocation(irp)->Parameters.Others.Argument1;
+        if (hdr != NULL) {
+            switch (hdr->Type) {
+            case BRB_L2CA_OPEN_CHANNEL:
+            case BRB_L2CA_OPEN_CHANNEL_RESPONSE:
+            case BRB_L2CA_ACL_TRANSFER:
+                watch = TRUE;
+                break;
+            case BRB_L2CA_CLOSE_CHANNEL:
+                FilterForgetChannel(ctx, ((struct _BRB_L2CA_CLOSE_CHANNEL *)hdr)->ChannelHandle);
+                break;
+            default:
+                break;
+            }
+        }
+    }
+
+    if (watch) {
+        WdfRequestFormatRequestUsingCurrentType(Request);
+        WdfRequestSetCompletionRoutine(Request, FilterBrbCompletion, hdr);
+        if (!WdfRequestSend(Request, ctx->Target, WDF_NO_SEND_OPTIONS)) {
+            WdfRequestComplete(Request, WdfRequestGetStatus(Request));
+        }
+    } else {
+        WDF_REQUEST_SEND_OPTIONS options;
+        WDF_REQUEST_SEND_OPTIONS_INIT(&options, WDF_REQUEST_SEND_OPTION_SEND_AND_FORGET);
+        if (!WdfRequestSend(Request, ctx->Target, &options)) {
+            WdfRequestComplete(Request, WdfRequestGetStatus(Request));
+        }
+    }
+}
+
+/* Send HIDP SET_REPORT(Feature) <report> on the control channel. PASSIVE_LEVEL. */
+static NTSTATUS
+FilterSendSetFeature(_In_ WDFDEVICE device, _In_reads_bytes_(len) const UCHAR *report, _In_ size_t len)
+{
+    PFILTER_CONTEXT ctx = FilterGetContext(device);
+    struct _BRB_L2CA_ACL_TRANSFER *brb = NULL;
+    L2CAP_CHANNEL_HANDLE channel;
+    BTH_ADDR addr;
+    PUCHAR payload;
+    WDFMEMORY payloadMemory = NULL;
+    WDFREQUEST request = NULL;
+    WDFMEMORY memory = NULL;
+    WDF_OBJECT_ATTRIBUTES attributes;
+    WDF_REQUEST_SEND_OPTIONS options;
+    NTSTATUS status;
+
+    PAGED_CODE();
+
+    if (len == 0 || len > 64) {
+        return STATUS_INVALID_PARAMETER;
+    }
+    if (!ctx->HaveBthIf) {
+        return STATUS_NOT_SUPPORTED;
+    }
+
+    WdfSpinLockAcquire(g.Lock);
+    channel = ctx->ControlChannel;
+    addr = ctx->BtAddress;
+    WdfSpinLockRelease(g.Lock);
+    if (channel == NULL) {
+        return STATUS_DEVICE_NOT_CONNECTED;
+    }
+
+    status = WdfMemoryCreate(WDF_NO_OBJECT_ATTRIBUTES, NonPagedPoolNx, MMF_TAG, len + 1,
+                             &payloadMemory, (PVOID *)&payload);
+    if (!NT_SUCCESS(status)) {
+        return status;
+    }
+    payload[0] = HIDP_SET_REPORT_FEATURE;
+    RtlCopyMemory(payload + 1, report, len);
+
+    brb = (struct _BRB_L2CA_ACL_TRANSFER *)ctx->BthIf.BthAllocateBrb(BRB_L2CA_ACL_TRANSFER, MMF_TAG);
+    if (brb == NULL) {
+        status = STATUS_INSUFFICIENT_RESOURCES;
+        goto exit;
+    }
+    brb->BtAddress = addr;
+    brb->ChannelHandle = channel;
+    brb->TransferFlags = ACL_TRANSFER_DIRECTION_OUT;
+    brb->BufferSize = (ULONG)(len + 1);
+    brb->Buffer = payload;
+    brb->BufferMDL = NULL;
+
+    WDF_OBJECT_ATTRIBUTES_INIT(&attributes);
+    attributes.ParentObject = device;
+    status = WdfRequestCreate(&attributes, ctx->Target, &request);
+    if (!NT_SUCCESS(status)) {
+        goto exit;
+    }
+
+    status = WdfMemoryCreatePreallocated(WDF_NO_OBJECT_ATTRIBUTES, brb, sizeof(*brb), &memory);
+    if (!NT_SUCCESS(status)) {
+        goto exit;
+    }
+
+    status = WdfIoTargetFormatRequestForInternalIoctlOthers(ctx->Target, request,
+                                                            IOCTL_INTERNAL_BTH_SUBMIT_BRB,
+                                                            memory, NULL, NULL, NULL, NULL, NULL);
+    if (!NT_SUCCESS(status)) {
+        goto exit;
+    }
+
+    WDF_REQUEST_SEND_OPTIONS_INIT(&options, WDF_REQUEST_SEND_OPTION_SYNCHRONOUS | WDF_REQUEST_SEND_OPTION_TIMEOUT);
+    WDF_REQUEST_SEND_OPTIONS_SET_TIMEOUT(&options, WDF_REL_TIMEOUT_IN_SEC(3));
+    /* Synchronous send: the final status is in the request either way. */
+    (VOID)WdfRequestSend(request, ctx->Target, &options);
+    status = WdfRequestGetStatus(request);
+
+exit:
+    if (request != NULL) {
+        WdfObjectDelete(request);
+    }
+    if (memory != NULL) {
+        WdfObjectDelete(memory);
+    }
+    if (brb != NULL) {
+        ctx->BthIf.BthFreeBrb((PBRB)brb);
+    }
+    WdfObjectDelete(payloadMemory);
+    return status;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Control device (\\.\MagicMouseFilter) used by the tray app                */
+/* ------------------------------------------------------------------------ */
+
+static NTSTATUS
+ControlDeviceCreate(_In_ WDFDRIVER Driver)
+{
+    DECLARE_CONST_UNICODE_STRING(name, MMF_DEVICE_NAME);
+    DECLARE_CONST_UNICODE_STRING(link, MMF_SYMLINK_NAME);
+    PWDFDEVICE_INIT init;
+    WDF_OBJECT_ATTRIBUTES attributes;
+    WDF_FILEOBJECT_CONFIG fileConfig;
+    WDF_IO_QUEUE_CONFIG queueConfig;
+    WDFDEVICE control;
+    NTSTATUS status;
+
+    init = WdfControlDeviceInitAllocate(Driver, &g_ControlSddl);
+    if (init == NULL) {
+        return STATUS_INSUFFICIENT_RESOURCES;
+    }
+
+    WdfDeviceInitSetExclusive(init, TRUE);
+    WdfDeviceInitSetIoType(init, WdfDeviceIoBuffered);
+
+    status = WdfDeviceInitAssignName(init, &name);
+    if (!NT_SUCCESS(status)) {
+        WdfDeviceInitFree(init);
+        return status;
+    }
+
+    WDF_FILEOBJECT_CONFIG_INIT(&fileConfig, WDF_NO_EVENT_CALLBACK, WDF_NO_EVENT_CALLBACK, ControlEvtFileCleanup);
+    WdfDeviceInitSetFileObjectConfig(init, &fileConfig, WDF_NO_OBJECT_ATTRIBUTES);
+
+    WDF_OBJECT_ATTRIBUTES_INIT(&attributes);
+    attributes.ExecutionLevel = WdfExecutionLevelPassive;
+
+    status = WdfDeviceCreate(&init, &attributes, &control);
+    if (!NT_SUCCESS(status)) {
+        if (init != NULL) {
+            WdfDeviceInitFree(init);
+        }
+        return status;
+    }
+
+    status = WdfDeviceCreateSymbolicLink(control, &link);
+    if (!NT_SUCCESS(status)) {
+        goto fail;
+    }
+
+    WDF_IO_QUEUE_CONFIG_INIT_DEFAULT_QUEUE(&queueConfig, WdfIoQueueDispatchSequential);
+    queueConfig.EvtIoDeviceControl = ControlEvtIoDeviceControl;
+    queueConfig.EvtIoRead = ControlEvtIoRead;
+    status = WdfIoQueueCreate(control, &queueConfig, WDF_NO_OBJECT_ATTRIBUTES, WDF_NO_HANDLE);
+    if (!NT_SUCCESS(status)) {
+        goto fail;
+    }
+
+    WDF_IO_QUEUE_CONFIG_INIT(&queueConfig, WdfIoQueueDispatchManual);
+    status = WdfIoQueueCreate(control, &queueConfig, WDF_NO_OBJECT_ATTRIBUTES, &g.ReadQueue);
+    if (!NT_SUCCESS(status)) {
+        goto fail;
+    }
+
+    WdfControlFinishInitializing(control);
+    g.ControlDevice = control;
+    return STATUS_SUCCESS;
+
+fail:
+    WdfObjectDelete(control);
+    return status;
+}
+
+/* Complete pending reads with queued reports. Callable at <= DISPATCH_LEVEL. */
+static VOID
+DrainReads(VOID)
+{
+    for (;;) {
+        WDFREQUEST request;
+        MMF_REPORT report;
+        PVOID out;
+        size_t outLen;
+        NTSTATUS status;
+
+        WdfSpinLockAcquire(g.Lock);
+        if (g.Count == 0 || g.ReadQueue == NULL ||
+            !NT_SUCCESS(WdfIoQueueRetrieveNextRequest(g.ReadQueue, &request))) {
+            WdfSpinLockRelease(g.Lock);
+            return;
+        }
+        report = g.Ring[g.Head];
+        g.Head = (g.Head + 1) % RING_SIZE;
+        g.Count--;
+        WdfSpinLockRelease(g.Lock);
+
+        status = WdfRequestRetrieveOutputBuffer(request, report.Length, &out, &outLen);
+        if (NT_SUCCESS(status)) {
+            RtlCopyMemory(out, report.Data, report.Length);
+            WdfRequestCompleteWithInformation(request, STATUS_SUCCESS, report.Length);
+        } else {
+            WdfRequestComplete(request, status);
+        }
+    }
+}
+
+VOID
+ControlEvtIoRead(_In_ WDFQUEUE Queue, _In_ WDFREQUEST Request, _In_ size_t Length)
+{
+    NTSTATUS status;
+
+    UNREFERENCED_PARAMETER(Queue);
+
+    if (Length < MMF_MAX_REPORT) {
+        WdfRequestComplete(Request, STATUS_BUFFER_TOO_SMALL);
+        return;
+    }
+    status = WdfRequestForwardToIoQueue(Request, g.ReadQueue);
+    if (!NT_SUCCESS(status)) {
+        WdfRequestComplete(Request, status);
+        return;
+    }
+    DrainReads();
+}
+
+VOID
+ControlEvtIoDeviceControl(_In_ WDFQUEUE Queue,
+                          _In_ WDFREQUEST Request,
+                          _In_ size_t OutputBufferLength,
+                          _In_ size_t InputBufferLength,
+                          _In_ ULONG IoControlCode)
+{
+    NTSTATUS status = STATUS_INVALID_DEVICE_REQUEST;
+    ULONG_PTR info = 0;
+
+    UNREFERENCED_PARAMETER(Queue);
+    UNREFERENCED_PARAMETER(OutputBufferLength);
+    UNREFERENCED_PARAMETER(InputBufferLength);
+
+    switch (IoControlCode) {
+    case IOCTL_MMF_GET_INFO: {
+        PMMF_INFO out;
+        status = WdfRequestRetrieveOutputBuffer(Request, sizeof(MMF_INFO), (PVOID *)&out, NULL);
+        if (NT_SUCCESS(status)) {
+            RtlZeroMemory(out, sizeof(*out));
+            out->Version = MMF_VERSION;
+            WdfSpinLockAcquire(g.Lock);
+            if (g.ActiveFilter != NULL) {
+                PFILTER_CONTEXT ctx = FilterGetContext(g.ActiveFilter);
+                out->Connected = (ctx->ControlChannel != NULL && ctx->InterruptChannel != NULL);
+            }
+            out->Generation = g.Generation;
+            out->Flags = g.Flags;
+            out->ReportsSeen = g.ReportsSeen;
+            out->Dropped = g.Dropped;
+            WdfSpinLockRelease(g.Lock);
+            info = sizeof(MMF_INFO);
+        }
+        break;
+    }
+    case IOCTL_MMF_SET_FLAGS: {
+        PULONG in;
+        status = WdfRequestRetrieveInputBuffer(Request, sizeof(ULONG), (PVOID *)&in, NULL);
+        if (NT_SUCCESS(status)) {
+            WdfSpinLockAcquire(g.Lock);
+            g.Flags = *in;
+            WdfSpinLockRelease(g.Lock);
+        }
+        break;
+    }
+    case IOCTL_MMF_SET_FEATURE: {
+        PUCHAR in;
+        size_t inLen;
+        WDFDEVICE active;
+        status = WdfRequestRetrieveInputBuffer(Request, 1, (PVOID *)&in, &inLen);
+        if (!NT_SUCCESS(status)) {
+            break;
+        }
+        WdfSpinLockAcquire(g.Lock);
+        active = g.ActiveFilter;
+        if (active != NULL) {
+            WdfObjectReference(active);
+        }
+        WdfSpinLockRelease(g.Lock);
+        if (active == NULL) {
+            status = STATUS_DEVICE_NOT_CONNECTED;
+            break;
+        }
+        status = FilterSendSetFeature(active, in, inLen);
+        WdfObjectDereference(active);
+        break;
+    }
+    default:
+        break;
+    }
+
+    WdfRequestCompleteWithInformation(Request, status, info);
+}
+
+VOID
+ControlEvtFileCleanup(_In_ WDFFILEOBJECT FileObject)
+{
+    UNREFERENCED_PARAMETER(FileObject);
+    /* App closed or crashed: give the buttons back to Windows. */
+    WdfSpinLockAcquire(g.Lock);
+    g.Flags = MMF_DEFAULT_FLAGS;
+    g.Count = 0;
+    WdfSpinLockRelease(g.Lock);
+}
