@@ -14,15 +14,24 @@ public static class SettingsStore
 
     public static Settings Load()
     {
+        var s = new Settings();
         try
         {
-            if (File.Exists(FilePath)) return Settings.FromJson(File.ReadAllText(FilePath));
+            if (File.Exists(FilePath)) s = Settings.FromJson(File.ReadAllText(FilePath));
         }
         catch (Exception)
         {
             // Corrupt file: fall back to defaults instead of refusing to start.
         }
-        return new Settings();
+        // The Run key is the truth: the installer may have set it ("Start when I sign in").
+        s.StartWithWindows = AutostartRegistered();
+        return s;
+    }
+
+    private static bool AutostartRegistered()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+        return key?.GetValue(RunValue) is not null;
     }
 
     public static void Save(Settings s)

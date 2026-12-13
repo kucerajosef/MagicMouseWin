@@ -41,3 +41,24 @@ jobs:
         with:
           name: MagicMouseWin-x64
           path: pkg/
+
+      # Installer: self-contained app (no .NET download for users) + driver + setup scripts.
+      - name: Publish app (self-contained, for the installer)
+        run: dotnet publish src/MagicMouse.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o out/app-sc
+
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress | Out-Host
+          }
+          $version = ([xml](Get-Content src/MagicMouse.App/MagicMouse.App.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          & $iscc "/DAppVersion=$version" "/DAppDir=$PWD\out\app-sc" "/DDriverDir=$PWD\pkg" installer/MagicMouseWin.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
+          Get-ChildItem out/installer
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MagicMouseWin-Setup
+          path: out/installer/*.exe

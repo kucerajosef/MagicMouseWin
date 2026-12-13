@@ -21,6 +21,21 @@ if (Test-ServiceExists $ServiceName) {
     }
 }
 
+# A pending "finish setup after restart" task from the installer.
+Unregister-ScheduledTask -TaskName 'MagicMouseWin finish setup' -Confirm:$false -ErrorAction SilentlyContinue
+
+# Stop trusting the test certificate install.ps1 added for this driver build.
+$cer = Join-Path $PSScriptRoot 'MagicMouseFilter.cer'
+if (Test-Path $cer) {
+    $thumb = (New-Object Security.Cryptography.X509Certificates.X509Certificate2 $cer).Thumbprint
+    foreach ($storeName in 'Root', 'TrustedPublisher') {
+        $store = New-Object Security.Cryptography.X509Certificates.X509Store $storeName, 'LocalMachine'
+        $store.Open('ReadWrite')
+        $store.Certificates | Where-Object Thumbprint -eq $thumb | ForEach-Object { $store.Remove($_) }
+        $store.Close()
+    }
+}
+
 $target = Join-Path $env:SystemRoot "System32\drivers\$ServiceName.sys"
 if (Test-Path $target) {
     try { Remove-Item $target -Force } catch { Write-Warning "Will be removable after a reboot: $target" }

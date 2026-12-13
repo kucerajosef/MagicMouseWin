@@ -4,6 +4,7 @@
 .PARAMETER DriverPath
   Path to MagicMouseFilter.sys (default: next to this script, or ..\driver\...\x64\Release).
 #>
+[CmdletBinding()]
 param([string]$DriverPath)
 
 $ErrorActionPreference = 'Stop'
@@ -76,7 +77,20 @@ if (-not $sameFile) {
     try {
         Copy-Item $DriverPath $target -Force
     } catch [System.IO.IOException] {
-        throw 'The installed driver is in use and is a different version. Run uninstall.ps1, then install.ps1 again.'
+        # An older version is loaded. Close the app (its handle keeps the driver loaded) and
+        # detach the filter so the driver unloads; step 3 attaches it again.
+        Write-Host 'Updating the driver in use: unloading the old version first...'
+        Get-Process MagicMouseWin -ErrorAction SilentlyContinue | Stop-Process -Force
+        [void]([MmfSetupApi]::Update($DevicePattern, $ServiceName, $false))
+        Restart-MagicMouse (Get-PresentMagicMouse)
+        $copied = $false
+        for ($i = 0; $i -lt 15 -and -not $copied; $i++) {
+            Start-Sleep -Seconds 1
+            try { Copy-Item $DriverPath $target -Force; $copied = $true } catch [System.IO.IOException] { }
+        }
+        if (-not $copied) {
+            throw 'The old driver is still in use. Switch the mouse off (or restart Windows) and install again.'
+        }
     }
 }
 if (-not $existing) {
@@ -90,7 +104,7 @@ if (-not $existing) {
 $changed = [MmfSetupApi]::Update($DevicePattern, $ServiceName, $true)
 $all = Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -match $DevicePattern }
 if (-not $all) {
-    throw 'No paired Magic Mouse (2009) found. Pair it in Windows Bluetooth settings, then run this script again.'
+    throw 'No paired Magic Mouse (2009) found. Pair it in Windows Bluetooth settings, then install again.'
 }
 Write-Host "Filter attached to: $($all.InstanceId -join ', ')"
 
