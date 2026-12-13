@@ -14,7 +14,8 @@ public sealed class SettingsForm : Form
     private readonly Label _nameLabel = new() { AutoSize = true, Font = new Font(SystemFonts.MessageBoxFont!.FontFamily, 10f, FontStyle.Bold) };
     private readonly Label _statusLabel = new() { AutoSize = true, MaximumSize = new Size(230, 0) };
     private readonly Label _batteryLabel = new() { AutoSize = true };
-    private readonly Label _diagLabel = new() { AutoSize = true, MaximumSize = new Size(230, 0), ForeColor = SystemColors.GrayText };
+    // Technical numbers: hidden until "Show details", always included in "Copy diagnostics".
+    private readonly Label _diagLabel = new() { AutoSize = true, MaximumSize = new Size(280, 0), ForeColor = SystemColors.GrayText, Visible = false };
     private readonly ProgressBar _battery = new() { Width = 220, Height = 14, Maximum = 100 };
     private readonly TouchView _touchView = new() { Width = 220, Height = 260, BackColor = SystemColors.Window };
     private readonly System.Windows.Forms.Timer _statusTimer = new() { Interval = 1000 };
@@ -65,18 +66,28 @@ public sealed class SettingsForm : Form
         reEnable.Click += (_, _) => _service.ReEnable();
 
         var copy = new Button { Text = "Copy diagnostics", AutoSize = true };
-        copy.Click += (_, _) =>
+        copy.Click += async (_, _) =>
         {
-            Clipboard.SetText(_service.Diagnostics());
-            copy.Text = "Copied!";
+            Clipboard.SetText(BugReport());
+            copy.Text = "Copied! Paste it into your report";
+            await Task.Delay(2500);
+            if (!copy.IsDisposed) copy.Text = "Copy diagnostics";
+        };
+
+        var details = new LinkLabel { Text = "Show details", AutoSize = true };
+        details.LinkClicked += (_, _) =>
+        {
+            _diagLabel.Visible = !_diagLabel.Visible;
+            details.Text = _diagLabel.Visible ? "Hide details" : "Show details";
         };
 
         Tip(_touchView, "Picture of the mouse surface. With \"Live touches\" on, each finger shows as a blue oval\n(grey = palm or edge contact, ignored). The shaded strip is the middle-click zone.");
         Tip(live, "Show your fingers on the picture above in real time. Only for checking; it changes nothing.");
         Tip(pause, "Temporarily stop scrolling, swipes and taps. The cursor and normal clicks keep working.");
         Tip(reEnable, "Send the \"turn on multi-touch\" command to the mouse again.\nUse it if scrolling stops working, e.g. after the mouse went to sleep.");
-        Tip(copy, "Copy the technical status below to the clipboard, to paste into a bug report.");
-        return Group("Device", _nameLabel, _statusLabel, _touchView, live, _batteryLabel, _battery, pause, reEnable, copy, _diagLabel);
+        Tip(copy, "Copy technical details to the clipboard, to paste into a bug report:\nthe app and driver status, your Windows version and your settings. No personal data.");
+        Tip(details, "Show the technical numbers behind the status (for troubleshooting).");
+        return Group("Device", _nameLabel, _statusLabel, _touchView, live, _batteryLabel, _battery, pause, reEnable, copy, details, _diagLabel);
     }
 
     private Control ScrollGroup() => Group("Scrolling",
@@ -265,6 +276,15 @@ public sealed class SettingsForm : Form
     }
 
     // ------------------------------------------------------------------ status
+
+    /// <summary>What "Copy diagnostics" puts on the clipboard.</summary>
+    private string BugReport() =>
+        "MagicMouseWin diagnostics\r\n" +
+        $"Status: {TrayApp.Describe(_service)}\r\n" +
+        $"Windows: {System.Runtime.InteropServices.RuntimeInformation.OSDescription} " +
+        $"({System.Runtime.InteropServices.RuntimeInformation.OSArchitecture})\r\n" +
+        _service.Diagnostics() + "\r\n" +
+        "Settings:\r\n" + _settings.ToJson() + "\r\n";
 
     private void OnServiceChanged()
     {
