@@ -27,7 +27,7 @@
 <h1>Magic Mouse.<br><span>On Windows.</span></h1>
 <p class="lead">Scroll smoothly, browse with a swipe and switch desktops on the original Apple Magic Mouse.</p>
 <p class="model"><strong>A1296 only</strong> · Two AA batteries · Bluetooth</p>
-<div class="actions"><a class="btn" href="#install">Get the preview <span aria-hidden="true">↓</span></a><a class="link" href="https://github.com/kucerajosef/MagicMouseWin#how-it-works">How it works ↗</a></div>
+<div class="actions"><a class="btn" href="#install">Get the preview <span aria-hidden="true">↓</span></a><a class="link" href="#tour"><span aria-hidden="true">▶</span> Watch demo · 20s</a></div>
 <p class="note">Requires Windows Test Mode and Secure Boot off.<br>These settings reduce system protection.</p>
 </div>
 <figure aria-label="Interactive gesture guide">
@@ -42,6 +42,26 @@
 <p id="caption" aria-live="polite">Slide one finger up or down to scroll.</p>
 </figcaption></figure>
 </section>
+<section class="tour" id="tour" aria-labelledby="tour-title">
+<div class="wrap showcase">
+<div class="tour-info">
+<p class="eyebrow">Inside the app · v0.5.5</p>
+<h2 id="tour-title">A closer look.</h2>
+<p>See where your fingers land, adjust scroll speed and assign clicks to taps. This silent tour shows the Windows interface with simulated mouse input.</p>
+<div class="shots">
+<a href="settings-touches.png"><img src="settings-touches.png" width="1078" height="751" loading="lazy" alt="">Live touches ↗</a>
+<a href="settings-taps.png"><img src="settings-taps.png" width="1078" height="751" loading="lazy" alt="">Tap settings ↗</a>
+</div>
+</div>
+<div class="player">
+<video controls playsinline preload="metadata" poster="tour-cover.jpg" width="1280" height="720" aria-label="MagicMouseWin settings tour with simulated touch input" aria-describedby="tour-text">
+<source src="tour.mp4" type="video/mp4">
+<a href="tour.mp4">Open the 20-second video</a>
+</video>
+<details><summary>Read the walkthrough</summary>
+<p id="tour-text">Click the tray icon and enable Live touches. Slide one finger up or down to scroll. Swipe two fingers sideways quickly to switch virtual desktops. Under Scrolling, adjust Speed and Momentum. Under Tap to click, assign primary, secondary or middle click to a one-, two- or three-finger tap. Taps are off by default.</p>
+</details>
+</div></div></section>
 <section class="band" id="install"><div class="wrap split">
 <div><p class="eyebrow">Installation</p><h2>Check your setup.</h2>
 <p>Look underneath the mouse for <strong>model A1296</strong>. Lightning and USB-C models are unsupported.</p>
@@ -54,7 +74,7 @@
 <a class="notes" id="release" href="https://github.com/kucerajosef/MagicMouseWin/releases">Release notes &amp; developer ZIP ↗</a>
 </div></div></section>
 <section class="wrap split faq" id="faq"><div><p class="eyebrow">FAQ</p><h2>Using the mouse.</h2>
-<p>Need help with your setup?</p><a class="link" href="https://github.com/kucerajosef/MagicMouseWin/issues">Ask on GitHub ↗</a></div>
+<p>Need help with your setup?</p><a class="link" href="https://github.com/kucerajosef/MagicMouseWin/issues">Ask on GitHub ↗</a> · <a class="link" href="https://github.com/kucerajosef/MagicMouseWin#how-it-works">How it works ↗</a></div>
 <div>
 <details open><summary>My mouse clicks but won’t scroll. Why?</summary><p>Check that the tray icon says “Magic Mouse: active”. Gestures require the app to stay running. Try turning the mouse off and on, then check <a href="https://github.com/kucerajosef/MagicMouseWin#if-something-goes-wrong">driver troubleshooting</a>.</p></details>
 <details><summary>Can I adjust scrolling and taps?</summary><p>Click the tray icon to change speed, momentum and direction. You can also assign one-, two- and three-finger taps and see contact points with Live touches.</p></details>

@@ -101,3 +101,21 @@ button{padding:8px 13px}
 .note{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){.finger b{animation:none}}
+
+.tour{background:white;border-top:1px solid #dfe5ef}
+.showcase{display:grid;grid-template-columns: minmax(0, 2fr) minmax(0, 3.4fr);gap:6%;padding:72px 0;align-items:start}
+.tour h2{margin-bottom:18px}
+.tour-info>p:not(.eyebrow),.player p{color:var(--muted)}
+.shots{display:flex;gap:16px;margin-top:24px}
+.shots a{min-width:0;max-width:180px;color:var(--blue);font-size:14px;font-weight:600;text-decoration:none}
+.shots img,.player video{display:block;width:100%;height:auto;border-radius:8px;border:1px solid #ced9e7}
+.shots img{margin-bottom:6px}
+.shots a:hover img{border-color:var(--blue)}
+.player video{aspect-ratio:16/9;border-radius:14px;background:#102039}
+.player summary{font-size:15px;letter-spacing:0;padding:12px 26px 12px 0}
+@media(max-width:850px){
+.showcase{grid-template-columns:1fr;gap:24px;padding:44px 0}
+.tour-info{display:contents}
+.tour-info h2{margin:-12px 0}
+.shots{grid-row:5;margin:0}
+}
