@@ -151,18 +151,12 @@ Downloaded scripts are blocked by PowerShell's execution policy; `-ExecutionPoli
 
 ### Release
 
-1. Set `<Version>` in `src/MagicMouse.App/MagicMouse.App.csproj` (for example `0.6.0`) and commit.
-2. Tag and push:
-   ```bash
-   git tag v0.6.0
-   ```
-   ```bash
-   git push origin v0.6.0
-   ```
-   Or on github.com: *Releases → Draft a new release*, type `v0.6.0` as a new tag on `main`, and publish it; title and text can stay empty.
-3. CI builds everything and publishes the GitHub Release (or fills in the one you created) with the installer and a zip of the bare files. Versions `0.x` are marked as pre-releases. The release text comes from `.github/release-notes.md` plus the list of commits.
+1. Set `<Version>` in `src/MagicMouse.App/MagicMouse.App.csproj` (for example `0.6.0`) and push to `main`.
+2. On GitHub: **Actions → release → Run workflow** (branch `main`).
 
-The build fails if the tag doesn't match the version in the project file.
+The workflow builds everything, creates the tag `v0.6.0` on that commit and publishes the GitHub Release with the installer and a zip of the bare files. Versions `0.x` are marked as pre-releases. The text comes from `.github/release-notes.md` plus the list of commits. If that version is already released, it stops and asks you to raise the version.
+
+Pushing a tag `vX.Y.Z` (it must match the version) or creating a release with a new tag on github.com works too.
 
 ### Layout
 

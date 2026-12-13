@@ -2,10 +2,10 @@ name: build
 
 on:
   push:
-    branches: ['**']
-    tags: ['v*']      # a v-tag also publishes a GitHub Release (job "release" below)
+    branches: ['**']  # tags are handled by release.yml
   pull_request:
   workflow_dispatch:
+  workflow_call:      # used by release.yml
 
 jobs:
   build:
@@ -69,36 +69,3 @@ jobs:
           name: MagicMouseWin-Setup
           path: out/installer/*.exe
 
-  release:
-    if: github.ref_type == 'tag'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-
-      - name: Create GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          # Developer package (driver + scripts + framework-dependent app) as one zip.
-          (cd dist/MagicMouseWin-x64 && zip -qr "../MagicMouseWin-${TAG}-files-x64.zip" .)
-          sed "s/{{VERSION}}/${TAG#v}/g" .github/release-notes.md > notes.md
-          # Previews (0.x) are marked as pre-releases.
-          pre=""; [[ "$TAG" == v0.* ]] && pre="--prerelease"
-          title="MagicMouseWin ${TAG#v} (preview)"
-          files=(dist/MagicMouseWin-Setup/*.exe "dist/MagicMouseWin-${TAG}-files-x64.zip")
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            # Release created on github.com (which also creates the tag): fill it in.
-            gh release upload "$TAG" --clobber "${files[@]}"
-            gh release edit "$TAG" $pre --title "$title" --notes-file notes.md
-          else
-            gh release create "$TAG" $pre --title "$title" --notes-file notes.md --generate-notes "${files[@]}"
-          fi

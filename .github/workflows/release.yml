@@ -1,0 +1,63 @@
+name: release
+run-name: Release ${{ github.ref_type == 'tag' && github.ref_name || 'from the app version' }}
+
+# Publish a GitHub Release:
+#   - Actions tab > "release" > Run workflow (uses the version in MagicMouse.App.csproj), or
+#   - push a tag vX.Y.Z, or create a release with a new tag on github.com.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+concurrency: release
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/MagicMouse.App/MagicMouse.App.csproj | head -1)
+          TAG="v$version"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "$TAG" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match the app version $version (MagicMouse.App.csproj)"
+            exit 1
+          fi
+
+          # Developer package (driver + scripts + framework-dependent app) as one zip.
+          (cd dist/MagicMouseWin-x64 && zip -qr "../MagicMouseWin-${TAG}-files-x64.zip" .)
+          sed "s/{{VERSION}}/${version}/g" .github/release-notes.md > notes.md
+          pre=""; [[ "$TAG" == v0.* ]] && pre="--prerelease"   # previews (0.x)
+          title="MagicMouseWin ${version} (preview)"
+          files=(dist/MagicMouseWin-Setup/*.exe "dist/MagicMouseWin-${TAG}-files-x64.zip")
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            assets=$(gh release view "$TAG" --json assets -q '.assets | length')
+            if [[ "$GITHUB_REF_TYPE" != tag && "$assets" != 0 ]]; then
+              echo "::error::$TAG is already released. Raise <Version> in src/MagicMouse.App/MagicMouse.App.csproj first."
+              exit 1
+            fi
+            # Created on github.com (which also creates the tag): fill it in.
+            gh release upload "$TAG" --clobber "${files[@]}"
+            gh release edit "$TAG" $pre --title "$title" --notes-file notes.md
+          else
+            # Creates the tag on the commit that was just built.
+            gh release create "$TAG" $pre --target "$GITHUB_SHA" --title "$title" \
+              --notes-file notes.md --generate-notes "${files[@]}"
+          fi
+          echo "Published: $(gh release view "$TAG" --json url -q .url)" >> "$GITHUB_STEP_SUMMARY"
