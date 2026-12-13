@@ -22,15 +22,17 @@ public sealed unsafe class DriverClient : IDisposable
 {
     public const string DevicePath = @"\\.\MagicMouseFilter";
     public const int MaxReport = 128;                  // MMF_MAX_REPORT
-    public const uint ExpectedVersion = 3;
+    public const uint ExpectedVersion = 4;
 
     public const uint FlagTranslate = 0x1;             // MMF_FLAG_TRANSLATE
     public const uint FlagSuppressButtons = 0x2;       // MMF_FLAG_SUPPRESS_BUTTONS
 
-    private static uint Ioctl(int fn) => (0x22u << 16) | ((0x800u + (uint)fn) << 2); // CTL_CODE(FILE_DEVICE_UNKNOWN, .., METHOD_BUFFERED, FILE_ANY_ACCESS)
-    private static readonly uint IoctlGetInfo = Ioctl(0);
-    private static readonly uint IoctlSetFlags = Ioctl(1);
-    private static readonly uint IoctlSetFeature = Ioctl(2);
+    private const uint FileAnyAccess = 0, FileWriteAccess = 2;
+    // CTL_CODE(FILE_DEVICE_UNKNOWN, 0x800 + fn, METHOD_BUFFERED, access)
+    private static uint Ioctl(int fn, uint access) => (0x22u << 16) | (access << 14) | ((0x800u + (uint)fn) << 2);
+    private static readonly uint IoctlGetInfo = Ioctl(0, FileAnyAccess);
+    private static readonly uint IoctlSetFlags = Ioctl(1, FileWriteAccess);
+    private static readonly uint IoctlSetFeature = Ioctl(2, FileWriteAccess);
 
     private readonly SafeFileHandle _h;
 

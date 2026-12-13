@@ -64,6 +64,7 @@
 DRIVER_INITIALIZE DriverEntry;
 EVT_WDF_DRIVER_DEVICE_ADD FilterEvtDeviceAdd;
 EVT_WDF_OBJECT_CONTEXT_CLEANUP FilterEvtCleanup;
+EVT_WDF_OBJECT_CONTEXT_DESTROY FilterEvtDestroy;
 EVT_WDF_IO_QUEUE_IO_INTERNAL_DEVICE_CONTROL FilterEvtIoInternalDeviceControl;
 EVT_WDF_REQUEST_COMPLETION_ROUTINE FilterBrbCompletion;
 EVT_WDF_IO_QUEUE_IO_DEVICE_CONTROL ControlEvtIoDeviceControl;
@@ -78,6 +79,7 @@ typedef struct _FILTER_CONTEXT {
     BTH_ADDR BtAddress;
     L2CAP_CHANNEL_HANDLE ControlChannel;   /* protected by g.Lock */
     L2CAP_CHANNEL_HANDLE InterruptChannel; /* protected by g.Lock */
+    BOOLEAN Removing;                      /* protected by g.Lock; set in cleanup */
 } FILTER_CONTEXT, *PFILTER_CONTEXT;
 WDF_DECLARE_CONTEXT_TYPE_WITH_NAME(FILTER_CONTEXT, FilterGetContext)
 
@@ -101,7 +103,8 @@ typedef struct _MMF_GLOBALS {
     WDFWAITLOCK CountLock;
     ULONG FilterCount;         /* protected by CountLock */
     WDFDEVICE ControlDevice;   /* protected by CountLock */
-    WDFQUEUE ReadQueue;        /* manual queue of pending ReadFile requests */
+    WDFQUEUE ReadQueue;        /* manual queue of pending ReadFile requests; NULL while
+                                * there is no control device */
     WDFDEVICE ActiveFilter;
     ULONG Flags;
     ULONG StdReportLen;        /* length of the mouse's own 0x10 reports, incl. 0xA1 header; 0 = unknown */
@@ -119,8 +122,37 @@ typedef struct _MMF_GLOBALS {
 
 static MMF_GLOBALS g;
 
-/* SYSTEM + Administrators: all access; Everyone: read/write (the app runs unelevated). */
-DECLARE_CONST_UNICODE_STRING(g_ControlSddl, L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;WD)");
+/* SYSTEM + Administrators: all access; interactively logged-on users (console or
+ * Remote Desktop): read/write, because the tray app runs unelevated. Services,
+ * network logons and AppContainer (sandboxed) processes get no access. The
+ * device is also exclusive: one handle at a time. */
+DECLARE_CONST_UNICODE_STRING(g_ControlSddl, L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;IU)");
+
+/* Feature reports user mode may send to the mouse. SET_REPORT(Feature) can
+ * change device settings, so only the known multi-touch switches go through.
+ * Same reports as Linux hid-magicmouse.c. */
+typedef struct _MMF_ALLOWED_FEATURE {
+    UCHAR Length;
+    UCHAR Data[3];
+} MMF_ALLOWED_FEATURE;
+
+static const MMF_ALLOWED_FEATURE g_AllowedFeatures[] = {
+    { 2, { 0xD7, 0x01 } },        /* Magic Mouse 1 / Magic Trackpad 1: multi-touch on */
+    { 3, { 0xF1, 0x02, 0x01 } },  /* Magic Mouse 2: multi-touch on */
+};
+
+static BOOLEAN
+FeatureAllowed(_In_reads_bytes_(len) const UCHAR *report, _In_ size_t len)
+{
+    ULONG i;
+    for (i = 0; i < RTL_NUMBER_OF(g_AllowedFeatures); i++) {
+        if (len == g_AllowedFeatures[i].Length &&
+            RtlCompareMemory(report, g_AllowedFeatures[i].Data, len) == len) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
 
 static NTSTATUS ControlDeviceCreate(_In_ WDFDRIVER Driver);
 static VOID DrainReads(VOID);
@@ -173,6 +205,7 @@ FilterEvtDeviceAdd(_In_ WDFDRIVER Driver, _Inout_ PWDFDEVICE_INIT DeviceInit)
 
     WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attributes, FILTER_CONTEXT);
     attributes.EvtCleanupCallback = FilterEvtCleanup;
+    attributes.EvtDestroyCallback = FilterEvtDestroy;
 
     status = WdfDeviceCreate(&DeviceInit, &attributes, &device);
     if (!NT_SUCCESS(status)) {
@@ -229,22 +262,35 @@ FilterEvtCleanup(_In_ WDFOBJECT Object)
     }
     ctx->ControlChannel = NULL;
     ctx->InterruptChannel = NULL;
+    ctx->Removing = TRUE;    /* no new SET_FEATURE sends through this device */
     WdfSpinLockRelease(g.Lock);
 
-    if (ctx->HaveBthIf && ctx->BthIf.Interface.InterfaceDereference != NULL) {
-        ctx->BthIf.Interface.InterfaceDereference(ctx->BthIf.Interface.Context);
-        ctx->HaveBthIf = FALSE;
-    }
+    /* The Bluetooth interface is released in FilterEvtDestroy, once nothing
+     * (e.g. a SET_FEATURE in flight holding a reference) can still use it. */
 
     WdfWaitLockAcquire(g.CountLock, NULL);
     if (g.FilterCount > 0 && --g.FilterCount == 0) {
         controlToDelete = g.ControlDevice;
         g.ControlDevice = NULL;
+        WdfSpinLockAcquire(g.Lock);
+        g.ReadQueue = NULL;  /* deleted with the control device */
+        WdfSpinLockRelease(g.Lock);
     }
     WdfWaitLockRelease(g.CountLock);
 
     if (controlToDelete != NULL) {
         WdfObjectDelete(controlToDelete);
+    }
+}
+
+VOID
+FilterEvtDestroy(_In_ WDFOBJECT Object)
+{
+    PFILTER_CONTEXT ctx = FilterGetContext((WDFDEVICE)Object);
+
+    if (ctx->HaveBthIf && ctx->BthIf.Interface.InterfaceDereference != NULL) {
+        ctx->BthIf.Interface.InterfaceDereference(ctx->BthIf.Interface.Context);
+        ctx->HaveBthIf = FALSE;
     }
 }
 
@@ -683,6 +729,9 @@ FilterSendSetFeature(_In_ WDFDEVICE device, _In_reads_bytes_(len) const UCHAR *r
     WdfSpinLockAcquire(g.Lock);
     channel = ctx->ControlChannel;
     addr = ctx->BtAddress;
+    if (ctx->Removing) {
+        channel = NULL;
+    }
     WdfSpinLockRelease(g.Lock);
     if (channel == NULL) {
         return STATUS_DEVICE_NOT_CONNECTED;
@@ -764,6 +813,7 @@ ControlDeviceCreate(_In_ WDFDRIVER Driver)
     WDF_FILEOBJECT_CONFIG fileConfig;
     WDF_IO_QUEUE_CONFIG queueConfig;
     WDFDEVICE control;
+    WDFQUEUE readQueue;
     NTSTATUS status;
 
     init = WdfControlDeviceInitAllocate(Driver, &g_ControlSddl);
@@ -808,13 +858,16 @@ ControlDeviceCreate(_In_ WDFDRIVER Driver)
     }
 
     WDF_IO_QUEUE_CONFIG_INIT(&queueConfig, WdfIoQueueDispatchManual);
-    status = WdfIoQueueCreate(control, &queueConfig, WDF_NO_OBJECT_ATTRIBUTES, &g.ReadQueue);
+    status = WdfIoQueueCreate(control, &queueConfig, WDF_NO_OBJECT_ATTRIBUTES, &readQueue);
     if (!NT_SUCCESS(status)) {
         goto fail;
     }
 
     WdfControlFinishInitializing(control);
     g.ControlDevice = control;
+    WdfSpinLockAcquire(g.Lock);
+    g.ReadQueue = readQueue;
+    WdfSpinLockRelease(g.Lock);
     return STATUS_SUCCESS;
 
 fail:
@@ -858,6 +911,7 @@ VOID
 ControlEvtIoRead(_In_ WDFQUEUE Queue, _In_ WDFREQUEST Request, _In_ size_t Length)
 {
     NTSTATUS status;
+    WDFQUEUE readQueue;
 
     UNREFERENCED_PARAMETER(Queue);
 
@@ -865,7 +919,14 @@ ControlEvtIoRead(_In_ WDFQUEUE Queue, _In_ WDFREQUEST Request, _In_ size_t Lengt
         WdfRequestComplete(Request, STATUS_BUFFER_TOO_SMALL);
         return;
     }
-    status = WdfRequestForwardToIoQueue(Request, g.ReadQueue);
+    WdfSpinLockAcquire(g.Lock);
+    readQueue = g.ReadQueue;
+    WdfSpinLockRelease(g.Lock);
+    if (readQueue == NULL) {
+        WdfRequestComplete(Request, STATUS_DEVICE_NOT_CONNECTED);
+        return;
+    }
+    status = WdfRequestForwardToIoQueue(Request, readQueue);
     if (!NT_SUCCESS(status)) {
         WdfRequestComplete(Request, status);
         return;
@@ -916,7 +977,11 @@ ControlEvtIoDeviceControl(_In_ WDFQUEUE Queue,
     }
     case IOCTL_MMF_SET_FLAGS: {
         PULONG in;
-        status = WdfRequestRetrieveInputBuffer(Request, sizeof(ULONG), (PVOID *)&in, NULL);
+        size_t inLen;
+        status = WdfRequestRetrieveInputBuffer(Request, sizeof(ULONG), (PVOID *)&in, &inLen);
+        if (NT_SUCCESS(status) && (inLen != sizeof(ULONG) || (*in & ~MMF_VALID_FLAGS) != 0)) {
+            status = STATUS_INVALID_PARAMETER;
+        }
         if (NT_SUCCESS(status)) {
             WdfSpinLockAcquire(g.Lock);
             g.Flags = *in;
@@ -930,6 +995,10 @@ ControlEvtIoDeviceControl(_In_ WDFQUEUE Queue,
         WDFDEVICE active;
         status = WdfRequestRetrieveInputBuffer(Request, 1, (PVOID *)&in, &inLen);
         if (!NT_SUCCESS(status)) {
+            break;
+        }
+        if (!FeatureAllowed(in, inLen)) {
+            status = STATUS_ACCESS_DENIED;
             break;
         }
         WdfSpinLockAcquire(g.Lock);
@@ -956,10 +1025,21 @@ ControlEvtIoDeviceControl(_In_ WDFQUEUE Queue,
 VOID
 ControlEvtFileCleanup(_In_ WDFFILEOBJECT FileObject)
 {
-    UNREFERENCED_PARAMETER(FileObject);
+    WDFQUEUE readQueue;
+    WDFREQUEST request;
+
     /* App closed or crashed: give the buttons back to Windows. */
     WdfSpinLockAcquire(g.Lock);
     g.Flags = MMF_DEFAULT_FLAGS;
     g.Count = 0;
+    readQueue = g.ReadQueue;
     WdfSpinLockRelease(g.Lock);
+
+    /* Don't leave this handle's reads parked in the queue. Called at
+     * PASSIVE_LEVEL while the control device (and its queue) still exists. */
+    if (readQueue != NULL) {
+        while (NT_SUCCESS(WdfIoQueueRetrieveRequestByFileObject(readQueue, FileObject, &request))) {
+            WdfRequestComplete(request, STATUS_CANCELLED);
+        }
+    }
 }

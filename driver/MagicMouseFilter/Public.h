@@ -9,17 +9,21 @@
 #define MMF_SYMLINK_NAME L"\\DosDevices\\MagicMouseFilter"
 /* User mode opens: \\.\MagicMouseFilter */
 
-#define MMF_VERSION 3
+#define MMF_VERSION 4
 
-#define MMF_IOCTL(fn) CTL_CODE(FILE_DEVICE_UNKNOWN, 0x800 + (fn), METHOD_BUFFERED, FILE_ANY_ACCESS)
+#define MMF_IOCTL(fn, access) CTL_CODE(FILE_DEVICE_UNKNOWN, 0x800 + (fn), METHOD_BUFFERED, access)
 
-/* out: MMF_INFO */
-#define IOCTL_MMF_GET_INFO    MMF_IOCTL(0)
-/* in: ULONG flags (MMF_FLAG_*) */
-#define IOCTL_MMF_SET_FLAGS   MMF_IOCTL(1)
+/* out: MMF_INFO. FILE_ANY_ACCESS so any app version can read Version. */
+#define IOCTL_MMF_GET_INFO    MMF_IOCTL(0, FILE_ANY_ACCESS)
+/* in: ULONG flags (MMF_FLAG_*); unknown bits are rejected. Needs a handle
+ * opened for writing (the I/O manager checks it). */
+#define IOCTL_MMF_SET_FLAGS   MMF_IOCTL(1, FILE_WRITE_ACCESS)
 /* in: raw feature report: report id followed by data, e.g. { 0xD7, 0x01 }.
- * Sent to the mouse as a HIDP SET_REPORT(Feature) on the L2CAP control channel. */
-#define IOCTL_MMF_SET_FEATURE MMF_IOCTL(2)
+ * Sent to the mouse as a HIDP SET_REPORT(Feature) on the L2CAP control channel.
+ * Only the reports the driver knows to be safe are accepted (multi-touch
+ * enable for Magic Mouse 1 and 2); anything else fails with
+ * STATUS_ACCESS_DENIED. Needs a handle opened for writing. */
+#define IOCTL_MMF_SET_FEATURE MMF_IOCTL(2, FILE_WRITE_ACCESS)
 
 /* Put the movement of Magic Mouse 1 multi-touch reports (0x29) into the
  * standard mouse report (0x10) Windows gets, so the cursor moves natively.
@@ -31,6 +35,7 @@
  * Reset automatically when the app's handle closes. */
 #define MMF_FLAG_SUPPRESS_BUTTONS 0x00000002
 
+#define MMF_VALID_FLAGS   (MMF_FLAG_TRANSLATE | MMF_FLAG_SUPPRESS_BUTTONS)
 #define MMF_DEFAULT_FLAGS MMF_FLAG_TRANSLATE
 
 /* Largest report handed to user mode by one ReadFile. */
