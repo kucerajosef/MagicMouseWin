@@ -34,8 +34,10 @@ public sealed class DeviceService : IDisposable
                (LastError is null ? "" : $" ({LastError})") + "\r\n" +
                $"Driver v{i.Version}, control channel {(i.HasControl ? "yes" : "no")}, interrupt channel {(i.HasInterrupt ? "yes" : "no")}, generation {i.Generation}, " +
                $"flags 0x{i.Flags:X}, driver reports {i.ReportsSeen}, dropped {i.Dropped}\r\n" +
-               $"App reports {Reports}, touch reports {TouchReports}, enable attempts {EnableAttempts}";
+               $"App reports {Reports}, touch reports {TouchReports}, enable attempts {EnableAttempts}, cursor by {(_settings.AppMovesCursor ? "app" : "driver")}\r\n" +
+               $"HID: {HidLayout ??= HidInfo.Layout()}";
     }
+    private string? HidLayout;
     public double NowMs => _clock.Elapsed.TotalMilliseconds;
     public event Action? Changed;
 
@@ -51,6 +53,7 @@ public sealed class DeviceService : IDisposable
     public DeviceService(Settings settings)
     {
         Engine = new GestureEngine(new InputInjector(), settings);
+        _settings = settings.Clone();
         _worker = new Thread(WorkerLoop) { IsBackground = true, Name = "MagicMouse worker" };
         _ticker = new Thread(TickLoop) { IsBackground = true, Name = "MagicMouse momentum" };
         _worker.Start();
@@ -66,11 +69,14 @@ public sealed class DeviceService : IDisposable
     public void UpdateSettings(Settings s)
     {
         Engine.UpdateSettings(s);
+        _settings = s.Clone();
         _appliedFlags = uint.MaxValue; // re-push flags on the next poll
     }
 
     private uint DesiredFlags =>
-        DriverClient.FlagTranslate | (!_paused && Engine.HandlesButtons ? DriverClient.FlagSuppressButtons : 0);
+        (_settings.AppMovesCursor ? 0 : DriverClient.FlagTranslate) |
+        ((_settings.AppMovesCursor || (!_paused && Engine.HandlesButtons)) ? DriverClient.FlagSuppressButtons : 0);
+    private volatile Settings _settings;
 
     private void SetState(ServiceState s, string? error = null)
     {
@@ -212,7 +218,7 @@ public sealed class DeviceService : IDisposable
             LastReportMs = NowMs;
             Interlocked.Increment(ref _reports);
             if (report.HasTouchData) Interlocked.Increment(ref _touchReports);
-            if (!_paused) Engine.Process(report, NowMs);
+            Engine.Process(report, NowMs, gestures: !_paused);
         }
     }
 

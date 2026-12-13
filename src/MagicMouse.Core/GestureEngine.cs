@@ -62,7 +62,7 @@ public sealed class GestureEngine
     /// </summary>
     public bool HandlesButtons
     {
-        get { lock (_lock) return _s.MiddleClick; }
+        get { lock (_lock) return _s.MiddleClick || _s.AppMovesCursor; }
     }
 
     /// <summary>Snapshot of the touches in the latest report (for the live view).</summary>
@@ -75,16 +75,22 @@ public sealed class GestureEngine
     {
         lock (_lock)
         {
-            bool wasHandling = _s.MiddleClick;
+            bool wasHandling = _s.MiddleClick || _s.AppMovesCursor;
             _s = settings.Clone();
-            if (wasHandling && !_s.MiddleClick) ReleaseInjectedButtons();
+            if (wasHandling && !(_s.MiddleClick || _s.AppMovesCursor)) ReleaseInjectedButtons();
         }
     }
 
-    public void Process(MouseReport r, double t)
+    /// <param name="gestures">False while paused: only the pointer and plain clicks are handled.</param>
+    public void Process(MouseReport r, double t, bool gestures = true)
     {
         lock (_lock)
         {
+            // Touch reports carry the movement once multi-touch is on; Windows
+            // never sees them as mouse input, so move the cursor here.
+            if (_s.AppMovesCursor && r.HasTouchData && (r.Dx != 0 || r.Dy != 0))
+                _out.Move(r.Dx, r.Dy);
+
             double move = Math.Abs(r.Dx) + Math.Abs(r.Dy);
             if (move > 2) _lastMoveT = t;
             if (_inSession) _mouseTravelInSession += move;
@@ -95,7 +101,7 @@ public sealed class GestureEngine
                 _momentum = false;
             }
 
-            if (_s.MiddleClick)
+            if (_s.MiddleClick || _s.AppMovesCursor)
             {
                 Edge(ref _hwLeft, r.Left, MouseButton.Left, ref _leftAs, r.Touches);
                 Edge(ref _hwRight, r.Right, MouseButton.Right, ref _rightAs, r.Touches);
@@ -108,6 +114,7 @@ public sealed class GestureEngine
 
             if (!r.HasTouchData) return;
             _current = r.Touches.ToArray();
+            if (!gestures) return;
             ProcessTouches(r, t);
         }
     }
@@ -375,7 +382,7 @@ public sealed class GestureEngine
         state = now;
         if (now)
         {
-            pressedAs = IsMiddleTouch(touches) ? MouseButton.Middle : hw;
+            pressedAs = _s.MiddleClick && IsMiddleTouch(touches) ? MouseButton.Middle : hw;
             _out.Button(pressedAs.Value, true);
         }
         else if (pressedAs is { } b)

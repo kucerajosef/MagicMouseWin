@@ -42,6 +42,8 @@ public sealed class Recorder : IInputSink
 
     public void Wheel(int delta) { WheelTotal += delta; Wheels.Add(delta); }
     public void HWheel(int delta) => HWheelTotal += delta;
+    public int MoveX, MoveY;
+    public void Move(int dx, int dy) { MoveX += dx; MoveY += dy; }
     public void Button(MouseButton button, bool down) => Events.Add($"{button}{(down ? "Down" : "Up")}");
     public void KeyCombo(params ushort[] keys) => Events.Add("Keys:" + string.Join("+", keys.Select(k => k.ToString("X2"))));
 }

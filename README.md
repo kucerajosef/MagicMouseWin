@@ -39,8 +39,9 @@ This is a clean-room implementation. It was written from the publicly documented
   * tracks the HID control and interrupt L2CAP channels;
   * when the app asks, sends `SET_REPORT(Feature) D7 01`, which turns on multi-touch reports (`0x29`: movement, buttons, and 8 bytes per finger);
   * copies every touch report to a queue the app reads;
-  * rewrites each `0x29` report into a normal `0x10` report before Windows sees it, so the cursor and buttons keep working natively, even when the app is closed;
+  * can rewrite each `0x29` report into a normal `0x10` report before Windows sees it (only used when *Move cursor from the app* is off; on some PCs Windows still ignores the rewritten reports);
   * hides the hardware buttons from Windows only while the app needs to own clicks (middle click). This resets automatically if the app exits or crashes.
+* By default the **app moves the cursor and clicks** (with `SendInput`) from the touch reports. So once multi-touch is on, the Magic Mouse only moves the cursor while the app runs. After exiting the app, switch the mouse off and on to get the plain mouse back.
 * **`MagicMouseWin.exe`** is the tray app. It runs the gesture engine (`src/MagicMouse.Core`, platform-independent and unit-tested) and injects scroll, keys and clicks with `SendInput`.
 
 ### Touch report format (Magic Mouse 1, report 0x29)

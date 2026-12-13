@@ -16,6 +16,8 @@ public interface IInputSink
     /// <summary>Horizontal wheel; positive scrolls right.</summary>
     void HWheel(int delta);
     void Button(MouseButton button, bool down);
+    /// <summary>Relative pointer movement in mouse units (Windows applies pointer speed/acceleration).</summary>
+    void Move(int dx, int dy);
     /// <summary>Press the keys in order, then release them in reverse order.</summary>
     void KeyCombo(params ushort[] keys);
 }

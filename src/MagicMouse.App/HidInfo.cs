@@ -44,6 +44,38 @@ public static unsafe class HidInfo
         return (name, battery);
     }
 
+    /// <summary>
+    /// Usage page:usage and input report length (incl. report id) of each HID
+    /// collection of the mouse, e.g. "0001:0002 in 8". For diagnostics.
+    /// </summary>
+    public static string Layout()
+    {
+        var parts = new List<string>();
+        try
+        {
+            foreach (var path in FindPaths())
+            {
+                using var h = Open(path);
+                if (h is null) { parts.Add("(no access)"); continue; }
+                if (!HidD_GetPreparsedData(h, out nint pp)) { parts.Add("(no caps)"); continue; }
+                try
+                {
+                    if (HidP_GetCaps(pp, out var caps) == 0x00110000)
+                        parts.Add($"{caps.UsagePage:X4}:{caps.Usage:X4} in {caps.InputReportByteLength}");
+                }
+                finally
+                {
+                    HidD_FreePreparsedData(pp);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            parts.Add(e.GetType().Name);
+        }
+        return parts.Count == 0 ? "no collections found" : string.Join(", ", parts);
+    }
+
     private static int? ReadBattery(Microsoft.Win32.SafeHandles.SafeFileHandle h)
     {
         if (!HidD_GetPreparsedData(h, out nint pp)) return null;

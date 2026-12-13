@@ -26,6 +26,13 @@ public sealed class Settings
     public double ScrollAcceleration { get; set; } = 0.5;
     public ScrollFingers ScrollFingers { get; set; } = ScrollFingers.OneOrTwo;
 
+    // Pointer
+    /// <summary>
+    /// Move the cursor and click from the app instead of letting the driver turn
+    /// touch reports back into normal mouse reports. Needs the app running.
+    /// </summary>
+    public bool AppMovesCursor { get; set; } = true;
+
     // Clicks
     public bool MiddleClick { get; set; }
     /// <summary>Width of the middle-click zone as a fraction of the surface width.</summary>

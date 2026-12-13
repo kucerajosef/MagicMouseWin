@@ -198,11 +198,38 @@ public class EngineTests
     [Fact]
     public void Buttons_untouched_when_middle_click_off()
     {
-        var rig = new Rig(Quiet());
+        var q = Quiet();
+        q.AppMovesCursor = false;
+        var rig = new Rig(q);
         Assert.False(rig.Engine.HandlesButtons);
         rig.SendRaw(Mm1.Report(0, 0, true, false, new F(1, 80, 0)));
         rig.SendRaw(Mm1.Report(0, 0, false, false, new F(1, 80, 0)));
         Assert.Empty(rig.Out.Events);
+    }
+
+    [Fact]
+    public void App_moves_cursor_and_clicks_from_touch_reports()
+    {
+        var rig = new Rig(Quiet());   // AppMovesCursor is on by default
+        Assert.True(rig.Engine.HandlesButtons);
+        rig.SendRaw(Mm1.Report(5, -3, false, false, new F(1, 80, 0)));
+        rig.SendRaw(Mm1.Report(-300, 200, false, false));
+        Assert.Equal((-295, 197), (rig.Out.MoveX, rig.Out.MoveY));
+        // Middle click is off: a press in the middle is a plain left click.
+        rig.SendRaw(Mm1.Report(0, 0, true, false, new F(1, 80, 0)));
+        rig.SendRaw(Mm1.Report(0, 0, false, false, new F(1, 80, 0)));
+        Assert.Equal("LeftDown,LeftUp", string.Join(",", rig.Out.Events));
+    }
+
+    [Fact]
+    public void Paused_engine_still_moves_cursor_but_no_gestures()
+    {
+        var rig = new Rig(Quiet());
+        rig.Engine.Process(Mm1.Parse(Mm1.Report(7, 0, false, false, new F(1, 0, 0, 0x30))), 0, gestures: false);
+        for (int i = 1; i < 20; i++)
+            rig.Engine.Process(Mm1.Parse(Mm1.Report(0, 0, false, false, new F(1, 0, i * 60, 0x40))), i * 11, gestures: false);
+        Assert.Equal(7, rig.Out.MoveX);
+        Assert.Equal(0, rig.Out.WheelTotal);
     }
 
     [Fact]

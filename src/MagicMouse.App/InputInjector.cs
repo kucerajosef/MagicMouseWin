@@ -12,6 +12,13 @@ public sealed unsafe class InputInjector : IInputSink
     public void Wheel(int delta) => Mouse(MOUSEEVENTF_WHEEL, delta);
     public void HWheel(int delta) => Mouse(MOUSEEVENTF_HWHEEL, delta);
 
+    public void Move(int dx, int dy)
+    {
+        var input = new INPUT { type = INPUT_MOUSE };
+        input.u.mi = new MOUSEINPUT { dx = dx, dy = dy, dwFlags = MOUSEEVENTF_MOVE, dwExtraInfo = Signature };
+        SendInput(1, &input, sizeof(INPUT));
+    }
+
     public void Button(MouseButton button, bool down)
     {
         uint flags = (button, down) switch

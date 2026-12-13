@@ -89,6 +89,7 @@ public sealed class SettingsForm : Form
             s => s.ScrollEnabled));
 
     private Control ClickGroup() => Group("Clicks",
+        Check("Move cursor from the app (turn off only if the driver moves it)", s => s.AppMovesCursor, (s, v) => s.AppMovesCursor = v),
         Check("Middle click (click in the middle)", s => s.MiddleClick, (s, v) => s.MiddleClick = v),
         Slider("Zone width", s => s.MiddleZoneWidth, (s, v) => s.MiddleZoneWidth = v, 0.1, 0.6, enabled: s => s.MiddleClick));
 
