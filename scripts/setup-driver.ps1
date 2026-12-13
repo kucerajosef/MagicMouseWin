@@ -16,6 +16,8 @@ $TaskName = 'MagicMouseWin finish setup'
 $dataDir = Join-Path $env:ProgramData 'MagicMouseWin'
 New-Item -ItemType Directory -Force $dataDir | Out-Null
 $resultFile = Join-Path $dataDir 'install-result.txt'
+# Tells the tray app that a restart is still needed (removed when the boot task runs).
+$pendingFile = Join-Path $dataDir 'restart-pending'
 
 if ($AtNextBoot) {
     $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -27,11 +29,13 @@ if ($AtNextBoot) {
     Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal `
         -Settings $settings -Force | Out-Null
     Set-Content -Path $resultFile -Encoding UTF8 -Value 'The driver will be installed at the next restart.'
+    Set-Content -Path $pendingFile -Value ''
     exit 0
 }
 
 # One-shot: remove the boot task (if that's how we were started) before doing anything else.
 Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $pendingFile -Force -ErrorAction SilentlyContinue
 
 Start-Transcript -Path (Join-Path $dataDir 'install.log') -Force | Out-Null
 $warnings = @()

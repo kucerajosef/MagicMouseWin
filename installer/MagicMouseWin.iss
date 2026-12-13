@@ -244,13 +244,35 @@ begin
   end;
 end;
 
+{ The finish button says what it does: "Restart now" or "Finish". }
+procedure UpdateFinishButton(Sender: TObject);
+begin
+  if WizardForm.YesRadio.Checked then
+    WizardForm.NextButton.Caption := 'Restart now'
+  else
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonFinish);
+end;
+
 procedure CurPageChanged(CurPageID: Integer);
 begin
-  if (CurPageID = wpFinished) and RestartNeeded then
-    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10#13#10 +
-      'After the restart, "Test Mode" shows in the corner of the desktop, the driver finishes installing ' +
-      'and MagicMouseWin starts. If its tray icon says the driver isn''t installed, see ' +
-      ExpandConstant('{commonappdata}\MagicMouseWin\install.log') + '.';
+  if (CurPageID <> wpFinished) or not RestartNeeded then
+    Exit;
+  WizardForm.FinishedHeadingLabel.Caption := 'Restart to finish installing MagicMouseWin';
+  WizardForm.FinishedLabel.Caption :=
+    'MagicMouseWin is installed, but the driver can only start after Windows restarts in Test Mode. ' +
+    'Until then the Magic Mouse works as a normal mouse, without scrolling or gestures.' + #13#10#13#10 +
+    'After the restart, "Test Mode" shows in the corner of the desktop, the driver finishes installing ' +
+    'and MagicMouseWin starts in the tray.' + #13#10#13#10 +
+    'Save your work in other programs before restarting.';
+  WizardForm.FinishedLabel.AdjustHeight;
+  WizardForm.YesRadio.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(12);
+  WizardForm.NoRadio.Top := WizardForm.YesRadio.Top + WizardForm.YesRadio.Height + ScaleY(4);
+  WizardForm.YesRadio.Caption := 'Restart now (recommended)';
+  WizardForm.NoRadio.Caption := 'I''ll restart later';
+  WizardForm.YesRadio.Font.Style := [fsBold];
+  WizardForm.YesRadio.OnClick := @UpdateFinishButton;
+  WizardForm.NoRadio.OnClick := @UpdateFinishButton;
+  UpdateFinishButton(nil);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

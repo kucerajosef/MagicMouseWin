@@ -37,14 +37,42 @@ public sealed class TrayApp : ApplicationContext
         UpdateTooltip();
     }
 
+    private bool _restartHintShown;
+
     private void UpdateTooltip()
     {
         var text = "Magic Mouse: " + Describe(_service);
         _icon.Text = text.Length > 127 ? text[..127] : text;
+
+        if (_service.State == ServiceState.NoDriver && RestartPending && !_restartHintShown)
+        {
+            _restartHintShown = true;
+            _icon.ShowBalloonTip(15000, "Restart to finish installing",
+                "Restart Windows to finish installing the MagicMouseWin driver. Until then the Magic Mouse works as a normal mouse, without scrolling.",
+                ToolTipIcon.Info);
+        }
+    }
+
+    /// <summary>
+    /// Setup turned on Test Mode and installs the driver at the next restart
+    /// (scripts/setup-driver.ps1). Only counts if the marker was written since Windows
+    /// started: after the restart the boot task may still be busy removing it.
+    /// </summary>
+    private static bool RestartPending
+    {
+        get
+        {
+            var marker = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                "MagicMouseWin", "restart-pending");
+            if (!File.Exists(marker)) return false;
+            var bootedUtc = DateTime.UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64);
+            return File.GetLastWriteTimeUtc(marker) > bootedUtc;
+        }
     }
 
     public static string Describe(DeviceService s) => s.State switch
     {
+        ServiceState.NoDriver when RestartPending => "restart Windows to finish installing the driver",
         ServiceState.NoDriver => "driver not installed or no Magic Mouse paired",
         ServiceState.DriverBusy => "driver in use by another program",
         ServiceState.VersionMismatch => "driver and app don't match (" + s.LastError + "): run install.ps1 from the same download",
