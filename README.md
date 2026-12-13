@@ -122,6 +122,8 @@ bcdedit /set testsigning off
 
 | Symptom | What to do |
 |---|---|
+| Mouse shows "driver error", problem code **52** | Windows rejected the driver's signature. Reboot after `bcdedit /set testsigning on` ("Test Mode" must show on the desktop), turn off *Memory integrity*, and run `install.ps1` again (it also trusts the bundled test certificate). |
+| Mouse shows "driver error" after removing another Magic Mouse tool | Its filter was left on the device. `install.ps1` / `uninstall.ps1` remove filters whose driver no longer exists. |
 | Tray says *driver not installed* | Check `sc query MagicMouseFilter`. If it's `STOPPED`, the device wasn't restarted: turn the mouse off and on. If the service won't start, test signing or Secure Boot is the usual cause. |
 | *could not enable multi-touch* | The control channel wasn't found. Turn the mouse off and on so the filter sees the connection being set up. |
 | *connected, waiting for touch data* | The enable command was sent but nothing arrived. Please open an issue with the details. |

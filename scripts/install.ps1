@@ -26,13 +26,33 @@ $sig = Get-AuthenticodeSignature $DriverPath
 if ($sig.Status -eq 'NotSigned') {
     throw "The driver isn't signed. Run scripts\sign-driver.ps1 first."
 }
+# Test signing must be active in the *running* boot: bcdedit only changes the next boot.
+$bootOptions = (Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control).SystemStartOptions
 $bcd = (& bcdedit.exe /enum '{current}') -join "`n"
-if ($bcd -notmatch 'testsigning\s+Yes') {
-    Write-Warning @'
+if ($bootOptions -notmatch 'TESTSIGNING') {
+    if ($bcd -match 'testsigning\s+Yes') {
+        throw 'Test signing is enabled but not active yet. Reboot (you should then see "Test Mode" on the desktop) and run this script again.'
+    }
+    throw @'
 Test signing is OFF, so Windows will refuse to load a self-signed driver.
-Enable it and reboot:   bcdedit /set testsigning on
-(Secure Boot must be off in the BIOS/UEFI for test signing to work.)
+Enable it, then reboot:   bcdedit /set testsigning on
+(Secure Boot must be off in the BIOS/UEFI for this to work.)
 '@
+}
+
+# Memory integrity (HVCI) refuses test-signed drivers even in test mode.
+$hvci = (Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity -ErrorAction SilentlyContinue).Enabled
+if ($hvci -eq 1) {
+    Write-Warning 'Memory integrity (Windows Security > Device security > Core isolation) is ON and will block this driver. Turn it off and reboot.'
+}
+
+# Trust the test certificate the driver was signed with (shipped next to the .sys by the build).
+$cer = Join-Path (Split-Path $DriverPath) 'MagicMouseFilter.cer'
+if (Test-Path $cer) {
+    foreach ($store in 'Root', 'TrustedPublisher') {
+        & certutil.exe -f -addstore $store $cer | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Warning "Could not add the test certificate to $store." }
+    }
 }
 
 # 2. Copy the binary and register the kernel service.
@@ -56,6 +76,25 @@ Write-Host "Filter attached to: $($all.InstanceId -join ', ')"
 
 # 4. Restart the device so the filter loads (a file in use is also replaced this way).
 Restart-MagicMouse (Get-PresentMagicMouse)
+
+# 5. Report whether Windows actually started the driver.
+Start-Sleep -Seconds 3
+foreach ($id in Get-PresentMagicMouse) {
+    $code = (Get-PnpDeviceProperty -InstanceId $id -KeyName DEVPKEY_Device_ProblemCode -ErrorAction SilentlyContinue).Data
+    if ($code -and $code -ne 0) {
+        $hint = switch ($code) {
+            52 { 'Windows rejected the driver signature (test mode not active, memory integrity on, or untrusted certificate).' }
+            39 { 'A filter driver could not be loaded. Run uninstall.ps1 to get the mouse working again.' }
+            default { 'Run uninstall.ps1 to get the mouse working again.' }
+        }
+        Write-Warning "The mouse reports problem code $code. $hint"
+    }
+}
+$state = (& sc.exe query $ServiceName | Select-String 'STATE').ToString().Trim()
+Write-Host "Driver: $state"
+if ($state -notmatch 'RUNNING') {
+    Write-Host 'If the mouse is switched off, switch it on: the driver starts when the mouse connects.'
+}
 
 Write-Host ''
 Write-Host 'Done. Start MagicMouseWin.exe; the tray icon should say "active".'
