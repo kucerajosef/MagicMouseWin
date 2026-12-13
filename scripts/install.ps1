@@ -48,8 +48,7 @@ if (-not $existing) {
 $changed = [MmfSetupApi]::Update($DevicePattern, $ServiceName, $true)
 $all = Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -match $DevicePattern }
 if (-not $all) {
-    Write-Warning 'No paired Magic Mouse (2009) found. Pair it in Windows Bluetooth settings, then run this script again.'
-    return
+    throw 'No paired Magic Mouse (2009) found. Pair it in Windows Bluetooth settings, then run this script again.'
 }
 Write-Host "Filter attached to: $($all.InstanceId -join ', ')"
 

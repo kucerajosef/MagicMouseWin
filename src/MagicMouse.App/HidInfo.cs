@@ -11,8 +11,9 @@ namespace MagicMouse.App;
 public static unsafe class HidInfo
 {
     // Bluetooth HID paths look like
-    // \\?\hid#{00001124-0000-1000-8000-00805f9b34fb}_vid&0001005ac_pid&030d&col02#...
-    private static readonly string[] Patterns = { "_vid&0001005ac_pid&030d", "vid_05ac&pid_030d" };
+    // \\?\hid#{00001124-0000-1000-8000-00805f9b34fb}_vid&000205ac_pid&030d&col02#...
+    // Vendor id is 0002+05AC (USB-IF) or 0001+004C (Bluetooth SIG), depending on the mouse.
+    private static readonly string[] Patterns = { "_vid&0001004c_pid&030d", "_vid&000205ac_pid&030d", "vid_05ac&pid_030d" };
 
     /// <summary>Apple battery feature report used by its Bluetooth mice and keyboards.</summary>
     private const byte BatteryReportId = 0x47;
