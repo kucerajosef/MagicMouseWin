@@ -92,6 +92,12 @@ jobs:
           sed "s/{{VERSION}}/${TAG#v}/g" .github/release-notes.md > notes.md
           # Previews (0.x) are marked as pre-releases.
           pre=""; [[ "$TAG" == v0.* ]] && pre="--prerelease"
-          gh release create "$TAG" $pre --title "MagicMouseWin ${TAG#v} (preview)" \
-            --notes-file notes.md --generate-notes \
-            dist/MagicMouseWin-Setup/*.exe "dist/MagicMouseWin-${TAG}-files-x64.zip"
+          title="MagicMouseWin ${TAG#v} (preview)"
+          files=(dist/MagicMouseWin-Setup/*.exe "dist/MagicMouseWin-${TAG}-files-x64.zip")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Release created on github.com (which also creates the tag): fill it in.
+            gh release upload "$TAG" --clobber "${files[@]}"
+            gh release edit "$TAG" $pre --title "$title" --notes-file notes.md
+          else
+            gh release create "$TAG" $pre --title "$title" --notes-file notes.md --generate-notes "${files[@]}"
+          fi

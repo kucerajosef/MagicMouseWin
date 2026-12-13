@@ -157,7 +157,8 @@ Downloaded scripts are blocked by PowerShell's execution policy; `-ExecutionPoli
    ```bash
    git push origin v0.6.0
    ```
-3. CI builds everything and publishes a GitHub Release with the installer and a zip of the bare files. Versions `0.x` are marked as pre-releases. The release text comes from `.github/release-notes.md` plus the list of commits.
+   Or on github.com: *Releases → Draft a new release*, type `v0.6.0` as a new tag on `main`, and publish it; title and text can stay empty.
+3. CI builds everything and publishes the GitHub Release (or fills in the one you created) with the installer and a zip of the bare files. Versions `0.x` are marked as pre-releases. The release text comes from `.github/release-notes.md` plus the list of commits.
 
 The build fails if the tag doesn't match the version in the project file.
 
