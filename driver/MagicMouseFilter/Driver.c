@@ -48,6 +48,10 @@
 
 #define MM1_STD_REPORT_ID   0x10
 #define MM1_TOUCH_REPORT_ID 0x29
+/* MM1 descriptor: report 0x10 = buttons byte, X int16, Y int16, two constant bytes.
+ * Plus the 0xA1 header and the ID that is 9 bytes. HID class drops reports whose
+ * length doesn't match the descriptor, so the translated report must be this long. */
+#define MM1_STD_REPORT_LEN_DEFAULT 9
 #define MM2_REPORT_ID       0x12
 
 #define RING_SIZE 64
@@ -85,6 +89,7 @@ typedef struct _MMF_GLOBALS {
     WDFQUEUE ReadQueue;        /* manual queue of pending ReadFile requests */
     WDFDEVICE ActiveFilter;
     ULONG Flags;
+    ULONG StdReportLen;        /* length of the mouse's own 0x10 reports, incl. 0xA1 header; 0 = unknown */
     ULONG Generation;
     ULONG ReportsSeen;
     ULONG Dropped;
@@ -358,8 +363,10 @@ RingPush(_In_reads_bytes_(len) const UCHAR *data, _In_ ULONG len)
  * Returns the new payload length if it was rewritten, 0 otherwise.
  */
 static ULONG
-FilterProcessInbound(_In_ PFILTER_CONTEXT ctx, _Inout_updates_bytes_(len) PUCHAR buf, _In_ ULONG len)
+FilterProcessInbound(_In_ PFILTER_CONTEXT ctx, _Inout_updates_bytes_(capacity) PUCHAR buf,
+                     _In_ ULONG len, _In_ ULONG capacity)
 {
+    ULONG stdLen;
     ULONG flags;
     UCHAR id;
 
@@ -373,6 +380,10 @@ FilterProcessInbound(_In_ PFILTER_CONTEXT ctx, _Inout_updates_bytes_(len) PUCHAR
 
     WdfSpinLockAcquire(g.Lock);
     flags = g.Flags;
+    if (id == MM1_STD_REPORT_ID && len >= 7 && len <= 16) {
+        g.StdReportLen = len;   /* learn the real length before multi-touch is enabled */
+    }
+    stdLen = g.StdReportLen != 0 ? g.StdReportLen : MM1_STD_REPORT_LEN_DEFAULT;
     if (g.ActiveFilter == NULL) {
         g.ActiveFilter = ctx->Device;
     }
@@ -395,7 +406,13 @@ FilterProcessInbound(_In_ PFILTER_CONTEXT ctx, _Inout_updates_bytes_(len) PUCHAR
         buf[4] = (UCHAR)((dx >> 8) & 0xFF);
         buf[5] = (UCHAR)(dy & 0xFF);
         buf[6] = (UCHAR)((dy >> 8) & 0xFF);
-        return 7;
+        if (stdLen > capacity) {
+            stdLen = 7;
+        }
+        if (stdLen > 7) {
+            RtlZeroMemory(buf + 7, stdLen - 7);
+        }
+        return stdLen;
     }
 
     if (id == MM1_STD_REPORT_ID && (flags & MMF_FLAG_SUPPRESS_BUTTONS) && len >= 3) {
@@ -441,13 +458,14 @@ FilterBrbCompletion(_In_ WDFREQUEST Request,
                 /* bthddi.h: on completion BufferSize holds the bytes actually
                  * read; RemainingBufferSize the unused part of the buffer. */
                 ULONG len = t->BufferSize;
+                ULONG capacity = len + t->RemainingBufferSize;
                 PUCHAR buf = AclBuffer(t);
                 if (buf != NULL && len > 0) {
                     ULONG newLen;
                     FilterLearnFromTraffic(ctx, t->ChannelHandle, t->BtAddress, buf[0]);
-                    newLen = FilterProcessInbound(ctx, buf, len);
-                    if (newLen != 0 && newLen < len) {
-                        t->RemainingBufferSize += len - newLen;
+                    newLen = FilterProcessInbound(ctx, buf, len, capacity);
+                    if (newLen != 0 && newLen != len && newLen <= capacity) {
+                        t->RemainingBufferSize = capacity - newLen;
                         t->BufferSize = newLen;
                     }
                     DrainReads();
