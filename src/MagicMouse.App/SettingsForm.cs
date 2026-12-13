@@ -151,6 +151,9 @@ public sealed class SettingsForm : Form
             Directory.CreateDirectory(SettingsStore.Folder);
             System.Diagnostics.Process.Start("explorer.exe", SettingsStore.Folder);
         };
+        var support = new Button { Text = "Support on Ko-fi…", AutoSize = true };
+        Tip(support, "Open Ko-fi in your browser to buy me a coffee. Support is optional.");
+        support.Click += (_, _) => TrayApp.OpenKoFi();
         return Group("App",
             Tip(Check("Start with Windows", s => s.StartWithWindows, (s, v) => s.StartWithWindows = v), "Start the app automatically when you sign in. Without the app, scrolling and gestures do not work."),
             new Label
@@ -158,7 +161,7 @@ public sealed class SettingsForm : Form
                 AutoSize = true, MaximumSize = new Size(300, 0), ForeColor = SystemColors.GrayText,
                 Text = "Left-handed mode, pointer speed and \"Enhance pointer precision\": Windows Settings > Bluetooth & devices > Mouse. Hover over any option for an explanation.",
             },
-            reset, folder);
+            reset, folder, support);
     }
 
     // ------------------------------------------------------------------ helpers

@@ -84,7 +84,9 @@ def main():
     for im in images:
         sheet.alpha_composite(im, (x, 0))
         x += im.width + 10
-    sheet.save("/tmp/claude-0/s/166532945143/scratchpad/icon-sheet.png")
+    preview_dir = OUT.parent / "out"
+    preview_dir.mkdir(exist_ok=True)
+    sheet.save(preview_dir / "icon-sheet.png")
 
 
 if __name__ == "__main__":

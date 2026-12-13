@@ -77,6 +77,7 @@ Type: filesandordirs; Name: "{commonappdata}\MagicMouseWin"
 
 [Code]
 const
+  KoFiUrl = 'https://ko-fi.com/joku157600';
   MarkerKey = 'Software\MagicMouseWin';
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   RunOnceKey = 'Software\Microsoft\Windows\CurrentVersion\RunOnce';
@@ -253,9 +254,33 @@ begin
     WizardForm.NextButton.Caption := SetupMessage(msgButtonFinish);
 end;
 
-procedure CurPageChanged(CurPageID: Integer);
+procedure OpenKoFi(Sender: TObject);
+var
+  ErrorCode: Integer;
 begin
-  if (CurPageID <> wpFinished) or not RestartNeeded then
+  if not ShellExecAsOriginalUser('open', KoFiUrl, '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode) then
+    MsgBox('Could not open your browser. You can visit ' + KoFiUrl + ' manually.', mbInformation, MB_OK);
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+var
+  SupportButton: TNewButton;
+begin
+  if CurPageID <> wpFinished then
+    Exit;
+
+  { Use the empty left side of the footer so restart options remain unobstructed. }
+  if (DriverOk or RestartNeeded) and not WizardSilent then
+  begin
+    SupportButton := TNewButton.Create(WizardForm);
+    SupportButton.Parent := WizardForm;
+    SupportButton.Caption := 'Support on Ko-fi...';
+    SupportButton.SetBounds(ScaleX(12), WizardForm.NextButton.Top, ScaleX(125), WizardForm.NextButton.Height);
+    SupportButton.Anchors := [akLeft, akBottom];
+    SupportButton.OnClick := @OpenKoFi;
+  end;
+
+  if not RestartNeeded then
     Exit;
   WizardForm.FinishedHeadingLabel.Caption := 'Restart to finish installing MagicMouseWin';
   WizardForm.FinishedLabel.Caption :=

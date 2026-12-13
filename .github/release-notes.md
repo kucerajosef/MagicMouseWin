@@ -1,3 +1,7 @@
+☕ **[Support MagicMouseWin on Ko-fi](https://ko-fi.com/joku157600)**
+
+If MagicMouseWin makes your mouse more useful on Windows, you can buy me a coffee to help fund development. MagicMouseWin is free to use.
+
 ## Install
 
 1. Pair your **Magic Mouse (2009, model A1296, 2×AA)** in Windows Settings → Bluetooth & devices.
