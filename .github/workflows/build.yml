@@ -2,6 +2,8 @@ name: build
 
 on:
   push:
+    branches: ['**']
+    tags: ['v*']      # a v-tag also publishes a GitHub Release (job "release" below)
   pull_request:
   workflow_dispatch:
 
@@ -54,6 +56,9 @@ jobs:
             choco install innosetup -y --no-progress | Out-Host
           }
           $version = ([xml](Get-Content src/MagicMouse.App/MagicMouse.App.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME doesn't match the app version $version (MagicMouse.App.csproj)"
+          }
           & $iscc "/DAppVersion=$version" "/DAppDir=$PWD\out\app-sc" "/DDriverDir=$PWD\pkg" installer/MagicMouseWin.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
           Get-ChildItem out/installer
@@ -62,3 +67,31 @@ jobs:
         with:
           name: MagicMouseWin-Setup
           path: out/installer/*.exe
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # Developer package (driver + scripts + framework-dependent app) as one zip.
+          (cd dist/MagicMouseWin-x64 && zip -qr "../MagicMouseWin-${TAG}-files-x64.zip" .)
+          sed "s/{{VERSION}}/${TAG#v}/g" .github/release-notes.md > notes.md
+          # Previews (0.x) are marked as pre-releases.
+          pre=""; [[ "$TAG" == v0.* ]] && pre="--prerelease"
+          gh release create "$TAG" $pre --title "MagicMouseWin ${TAG#v} (preview)" \
+            --notes-file notes.md --generate-notes \
+            dist/MagicMouseWin-Setup/*.exe "dist/MagicMouseWin-${TAG}-files-x64.zip"

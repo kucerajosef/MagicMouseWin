@@ -4,6 +4,8 @@ Open-source scrolling and gestures for the **Apple Magic Mouse (2009, model A129
 
 This is a clean-room implementation. It was written from the publicly documented Magic Mouse protocol (as implemented in the Linux kernel's `drivers/hid/hid-magicmouse.c`), not from any commercial product.
 
+> **Preview.** Tested on one PC with one Magic Mouse (A1296). The driver isn't signed by Microsoft yet, so it needs Windows **Test Mode** (see below).
+
 | Feature | Status |
 |---|---|
 | Vertical and horizontal scrolling (speed, acceleration, 1/2-finger, inverse, axis lock) | ✅ |
@@ -18,7 +20,63 @@ This is a clean-room implementation. It was written from the publicly documented
 | Battery level | ⚠️ best effort |
 | Magic Mouse 2 / 3 | ❌ not yet (different touch format) |
 
-> **Status: written but not yet run on real hardware.** The gesture engine is unit-tested (32 tests) and the driver type-checks cleanly against the real WDK headers. Neither has been run against a physical mouse. Expect to debug a little on first install, and read "If something goes wrong" before you start.
+
+---
+
+## Install
+
+**You need:**
+* Windows 10 or 11, 64-bit (x64).
+* A **Magic Mouse (2009, model A1296)**, paired in *Settings → Bluetooth & devices*. Model number: under the mouse.
+* **Secure Boot off** in your PC's UEFI/BIOS settings. This preview's driver isn't signed by Microsoft, and Windows only loads such drivers in Test Mode, which Secure Boot doesn't allow.
+
+**Steps:**
+1. Download **`MagicMouseWin-Setup-x.y.z.exe`** from the [latest release](https://github.com/kucerajosef/MagicMouseWin/releases).
+2. Run it. Windows shows **"Windows protected your PC"** because the installer isn't code-signed yet: click **More info → Run anyway**.
+3. If Windows isn't in Test Mode yet, Setup explains why it's needed and asks you to agree. It then:
+   * turns on Test Mode ("Test Mode" appears in the corner of the desktop),
+   * pauses BitLocker for one restart if it's on, so Windows doesn't ask for the recovery key,
+   * asks you to restart, and finishes installing the driver automatically after the restart.
+4. MagicMouseWin starts in the tray (notification area). Its tooltip should say **"Magic Mouse: active"**. Click the icon for settings: hover over any option for an explanation, and tick **Live touches** to watch your fingers.
+
+If Secure Boot is on, Setup says so and stops before changing anything.
+
+**Good to know about Test Mode:** Windows then also accepts other test-signed drivers, which makes the PC somewhat less protected, and some games with anti-cheat refuse to run. A Microsoft-signed release won't need it.
+
+If you use Apple's Boot Camp mouse driver or another Magic Mouse utility, uninstall it first.
+
+## Uninstall
+
+*Settings → Apps → Installed apps → MagicMouseWin → Uninstall.* This removes the driver, its test certificate and the autostart entry, and the mouse goes back to a plain two-button mouse. If Setup turned on Test Mode, it offers to turn it off again (takes effect after a restart).
+
+## If something goes wrong
+
+The installer's log is in `C:\ProgramData\MagicMouseWin\install.log`. Please attach it when you [open an issue](https://github.com/kucerajosef/MagicMouseWin/issues).
+
+| Symptom | What to do |
+|---|---|
+| "MagicMouseWin can't be installed on this PC yet" | Secure Boot is on. Turn it off in the UEFI/BIOS settings and run Setup again. |
+| "No paired Magic Mouse (2009) found" | Pair the mouse in *Settings → Bluetooth & devices*, then run Setup again. |
+| Mouse shows "driver error", problem code **52** | Windows rejected the driver's signature. Check that "Test Mode" shows on the desktop. If *Memory integrity* is on (*Windows Security → Device security → Core isolation*), turn it off and restart. |
+| Mouse shows "driver error" after removing another Magic Mouse tool | Its filter was left on the device. Run Setup again: it removes filters whose driver no longer exists. |
+| Tray says *driver not installed* | Turn the mouse off and on. If that doesn't help, check the log above; `sc query MagicMouseFilter` shows whether the driver runs. |
+| Tray says *driver and app don't match* | An older driver is still loaded. Turn the mouse off and on, or restart. |
+| *could not enable multi-touch* | Turn the mouse off and on so the driver sees the connection being set up. |
+| *connected, waiting for touch data* | The enable command was sent but nothing arrived. Please open an issue. |
+| Another window scrolls when you move the mouse | Windows scrolls the window under the cursor (*Settings → Bluetooth & devices → Mouse → Scroll inactive windows*). Tick **No scrolling while the mouse moves**, or untick **Momentum**. |
+| Blue screen / boot loop | Bluetooth (and so the driver) doesn't load in **Safe Mode**. Boot into Safe Mode and run `sc config MagicMouseFilter start= disabled` as administrator, restart normally, then uninstall. |
+
+## Known limitations
+
+* Magic Mouse 1 only (PID `030D`). Magic Mouse 2/3 use a different touch layout and enable command (`F1 02 01`), and aren't decoded yet.
+* Gestures need the tray app running. Without it you have a normal two-button mouse; after exiting the app, switch the mouse off and on.
+* Left-handed mode and pointer speed come from Windows' own mouse settings.
+* "Ignore input when lifted" from some commercial tools isn't implemented.
+
+## Privacy and security
+
+* No network access, no telemetry. Settings are stored in `%APPDATA%\MagicMouseWin\settings.json`.
+* The driver's control device `\\.\MagicMouseFilter` can be opened by users signed in at the PC (not by services, network logons or sandboxed apps), by one program at a time. Changing settings needs write access, and only the known "multi-touch on" commands can be sent to the mouse.
 
 ---
 
@@ -56,15 +114,17 @@ This is a clean-room implementation. It was written from the publicly documented
 
 ---
 
-## 1. Build
+## For developers
 
-### Option A: GitHub Actions (no local tools needed)
-Push this folder to a GitHub repository. `.github/workflows/build.yml` runs the tests, builds the driver with the WDK, publishes the app, and uploads a **MagicMouseWin-x64** artifact containing `MagicMouseFilter.sys`, `MagicMouseWin.exe` and the scripts.
+### Build
 
-### Option B: locally
-1. Install Visual Studio 2022 with **Desktop development with C++**, the **Windows SDK**, and the **Windows Driver Kit (WDK)** extension.
-2. Install the **.NET 8 SDK**.
-3. Build:
+**GitHub Actions (no local tools needed):** `.github/workflows/build.yml` runs the tests, builds the driver with the WDK (test-signed), publishes the app and builds the installer with Inno Setup. Artifacts:
+* **MagicMouseWin-Setup**: the installer;
+* **MagicMouseWin-x64**: `MagicMouseFilter.sys`, its test certificate, `MagicMouseWin.exe` (needs the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)) and the scripts.
+
+**Locally:**
+1. Install Visual Studio 2022 with **Desktop development with C++**, the **Windows SDK**, and the **Windows Driver Kit (WDK)** extension, plus the **.NET 8 SDK** and [Inno Setup 6](https://jrsoftware.org/isinfo.php).
+2. Build:
    ```bash
    msbuild driver\MagicMouseFilter\MagicMouseFilter.vcxproj /p:Configuration=Release /p:Platform=x64
    ```
@@ -75,76 +135,43 @@ Push this folder to a GitHub repository. `.github/workflows/build.yml` runs the 
    dotnet test tests\MagicMouse.Core.Tests
    ```
 
-`MagicMouseWin.exe` needs the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0). Use `--self-contained true` for a version that doesn't.
+### Install without the installer
 
----
+From an **elevated PowerShell** in the folder with the files, with Test Mode on (`bcdedit /set testsigning on`, then restart):
 
-## 2. Install (on your own PC)
-
-Windows only loads kernel drivers signed by Microsoft. A self-built driver therefore needs **test-signing mode**:
-
-* **Secure Boot must be off** (UEFI/BIOS setting), or Windows ignores test signing.
-* The desktop shows a "Test Mode" watermark.
-* Some anti-cheat games refuse to run in test mode.
-* Shipping this to other people properly needs an EV code-signing certificate and Microsoft attestation signing.
-
-Run these from an **elevated PowerShell** in the folder with the files:
-
-```bash
-bcdedit /set testsigning on
-```
-Reboot, then:
-```bash
-powershell -ExecutionPolicy Bypass -File .\sign-driver.ps1 -DriverPath .\MagicMouseFilter.sys
-```
-(Only needed if the driver isn't already test-signed. Visual Studio test-signs its own builds.)
 ```bash
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-`install.ps1` copies the driver to `System32\drivers`, registers the `MagicMouseFilter` kernel service, adds it to the `LowerFilters` of every paired Magic Mouse (2009) Bluetooth HID device, and restarts the mouse.
+`install.ps1` copies the driver to `System32\drivers`, registers the `MagicMouseFilter` kernel service, adds it to the `LowerFilters` of every paired Magic Mouse (2009) Bluetooth HID device, and restarts the mouse. If the driver isn't test-signed yet, sign it first with `sign-driver.ps1 -DriverPath .\MagicMouseFilter.sys`. To remove it: `uninstall.ps1`.
 
-Then start **`MagicMouseWin.exe`** as a normal user. The tray tooltip should read **"Magic Mouse: active"**. Left-click the tray icon for settings, and tick **Live touches** to watch your fingers.
+Downloaded scripts are blocked by PowerShell's execution policy; `-ExecutionPolicy Bypass` (or `Unblock-File`) gets around that.
 
-If you use Apple's Boot Camp mouse driver or another Magic Mouse utility, uninstall it first.
+### Release
 
-## 3. Uninstall
+1. Set `<Version>` in `src/MagicMouse.App/MagicMouse.App.csproj` (for example `0.6.0`) and commit.
+2. Tag and push:
+   ```bash
+   git tag v0.6.0
+   ```
+   ```bash
+   git push origin v0.6.0
+   ```
+3. CI builds everything and publishes a GitHub Release with the installer and a zip of the bare files. Versions `0.x` are marked as pre-releases. The release text comes from `.github/release-notes.md` plus the list of commits.
 
-```bash
-powershell -ExecutionPolicy Bypass -File .\uninstall.ps1
-```
-```bash
-bcdedit /set testsigning off
-```
+The build fails if the tag doesn't match the version in the project file.
 
----
-
-## If something goes wrong
-
-| Symptom | What to do |
-|---|---|
-| Mouse shows "driver error", problem code **52** | Windows rejected the driver's signature. Reboot after `bcdedit /set testsigning on` ("Test Mode" must show on the desktop), turn off *Memory integrity*, and run `install.ps1` again (it also trusts the bundled test certificate). |
-| Mouse shows "driver error" after removing another Magic Mouse tool | Its filter was left on the device. `install.ps1` / `uninstall.ps1` remove filters whose driver no longer exists. |
-| Tray says *driver not installed* | Check `sc query MagicMouseFilter`. If it's `STOPPED`, the device wasn't restarted: turn the mouse off and on. If the service won't start, test signing or Secure Boot is the usual cause. |
-| *could not enable multi-touch* | The control channel wasn't found. Turn the mouse off and on so the filter sees the connection being set up. |
-| *connected, waiting for touch data* | The enable command was sent but nothing arrived. Please open an issue with the details. |
-| Cursor stops moving | Run `uninstall.ps1`. The 0x29 → 0x10 rewrite assumes the standard report layout (buttons, X int16, Y int16). |
-| Blue screen / boot loop | Bluetooth (and so the filter) doesn't load in **Safe Mode**. Boot into Safe Mode and run `sc config MagicMouseFilter start= disabled`, reboot normally, then run `uninstall.ps1`. |
-
-## Known limitations
-
-* Magic Mouse 1 only (PID `030D`). Magic Mouse 2/3 use a different touch layout and enable command (`F1 02 01`), and aren't decoded yet.
-* Gestures need the tray app running. Without it you have a normal two-button mouse.
-* Left-handed mode and pointer speed come from Windows' own mouse settings.
-* "Ignore input when lifted" from some commercial tools isn't implemented.
-* `\\.\MagicMouseFilter` can be opened by any local user, so any local program could read touch positions. It is single-client.
-
-## Layout
+### Layout
 
 ```
 driver/MagicMouseFilter/   KMDF lower filter (C) + public IOCTL header
 src/MagicMouse.Core/       report parser + gesture engine (portable, tested)
 src/MagicMouse.App/        WinForms tray app, driver client, SendInput
 tests/                     xUnit tests for the engine
-scripts/                   install / uninstall / test-sign (PowerShell)
+scripts/                   install / uninstall / test-sign, installer helpers (PowerShell)
+installer/                 Inno Setup script
 ```
+
+---
+
+Apple, Magic Mouse and Boot Camp are trademarks of Apple Inc. This project is not affiliated with or endorsed by Apple.
