@@ -1,5 +1,3 @@
-using System.Drawing.Drawing2D;
-using System.Runtime.InteropServices;
 using MagicMouse.Core;
 
 namespace MagicMouse.App;
@@ -27,7 +25,7 @@ public sealed class TrayApp : ApplicationContext
 
         _icon = new NotifyIcon
         {
-            Icon = CreateIcon(),
+            Icon = CreateIcon(SystemInformation.SmallIconSize),
             Text = "Magic Mouse",
             ContextMenuStrip = menu,
             Visible = true,
@@ -87,31 +85,14 @@ public sealed class TrayApp : ApplicationContext
         base.ExitThreadCore();
     }
 
-    [DllImport("user32.dll")] private static extern bool DestroyIcon(nint h);
-
-    /// <summary>A small drawn mouse, so the app needs no image files.</summary>
-    public static Icon CreateIcon()
+    /// <summary>
+    /// The app icon (assets/MagicMouseWin.ico, embedded). Pass a size to get the closest
+    /// image, e.g. SystemInformation.SmallIconSize for the tray.
+    /// </summary>
+    public static Icon CreateIcon(Size? size = null)
     {
-        using var bmp = new Bitmap(32, 32);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using var path = new GraphicsPath();
-            var r = new RectangleF(8, 2, 16, 28);
-            path.AddArc(r.X, r.Y, 16, 16, 180, 180);
-            path.AddLine(r.Right, r.Y + 8, r.Right, r.Bottom - 8);
-            path.AddArc(r.X, r.Bottom - 16, 16, 16, 0, 180);
-            path.CloseFigure();
-            using var fill = new LinearGradientBrush(r, Color.White, Color.LightGray, 90f);
-            g.FillPath(fill, path);
-            using var pen = new Pen(Color.DimGray, 2f);
-            g.DrawPath(pen, path);
-            g.DrawLine(pen, 16, 4, 16, 12);
-        }
-        nint h = bmp.GetHicon();
-        using var tmp = Icon.FromHandle(h);
-        var icon = (Icon)tmp.Clone();
-        DestroyIcon(h);
-        return icon;
+        using var stream = typeof(TrayApp).Assembly.GetManifestResourceStream("MagicMouseWin.ico")
+            ?? throw new InvalidOperationException("icon resource missing");
+        return size is { } s ? new Icon(stream, s) : new Icon(stream);
     }
 }

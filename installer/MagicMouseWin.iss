@@ -37,6 +37,7 @@ OutputBaseFilename=MagicMouseWin-Setup-{#AppVersion}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\assets\MagicMouseWin.ico
 UninstallDisplayIcon={app}\MagicMouseWin.exe
 UninstallDisplayName=MagicMouseWin
 CloseApplications=force

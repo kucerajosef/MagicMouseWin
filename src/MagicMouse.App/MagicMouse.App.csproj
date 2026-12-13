@@ -10,8 +10,15 @@
     <AssemblyName>MagicMouseWin</AssemblyName>
     <RootNamespace>MagicMouse.App</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>0.5.1</Version>
+    <Version>0.5.2</Version>
+    <ApplicationIcon>..\..\assets\MagicMouseWin.ico</ApplicationIcon>
+    <Product>MagicMouseWin</Product>
+    <Description>Scrolling and gestures for the Magic Mouse</Description>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Also loaded at run time for the tray and the settings window. -->
+    <EmbeddedResource Include="..\..\assets\MagicMouseWin.ico" LogicalName="MagicMouseWin.ico" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\MagicMouse.Core\MagicMouse.Core.csproj" />
   </ItemGroup>

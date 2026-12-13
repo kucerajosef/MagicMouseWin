@@ -1,3 +1,5 @@
+<img src="assets/MagicMouseWin-256.png" width="96" align="right" alt="">
+
 # MagicMouseWin
 
 Open-source scrolling and gestures for the **Apple Magic Mouse (2009, model A1296, 2×AA)** on Windows 10/11.
@@ -171,6 +173,7 @@ src/MagicMouse.App/        WinForms tray app, driver client, SendInput
 tests/                     xUnit tests for the engine
 scripts/                   install / uninstall / test-sign, installer helpers (PowerShell)
 installer/                 Inno Setup script
+assets/                    app icon (drawn by tools/make-icon.py)
 ```
 
 ---
