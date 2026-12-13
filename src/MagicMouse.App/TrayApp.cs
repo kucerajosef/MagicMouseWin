@@ -10,6 +10,9 @@ public sealed class TrayApp : ApplicationContext
     private Settings _settings;
     private SettingsForm? _form;
 
+    // Leave empty to hide the menu item until the project has a Ko-fi page.
+    private static readonly string KoFiUrl = "";
+
     public TrayApp()
     {
         _settings = SettingsStore.Load();
@@ -20,6 +23,11 @@ public sealed class TrayApp : ApplicationContext
         menu.Items.Add("Settings…", null, (_, _) => ShowSettings());
         menu.Items.Add(_pauseItem);
         menu.Items.Add(new ToolStripSeparator());
+        if (KoFiUrl.Length > 0)
+        {
+            menu.Items.Add("Support on Ko-fi…", null, (_, _) => OpenKoFi());
+            menu.Items.Add(new ToolStripSeparator());
+        }
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
         menu.Opening += (_, _) => _pauseItem.Checked = _service.Paused;
 
@@ -86,6 +94,20 @@ public sealed class TrayApp : ApplicationContext
         ServiceState.Active => "active",
         _ => s.State.ToString(),
     };
+
+    private static void OpenKoFi()
+    {
+        try
+        {
+            using var browser = System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo(KoFiUrl) { UseShellExecute = true });
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            MessageBox.Show($"Could not open your browser. You can visit {KoFiUrl} manually.",
+                "MagicMouseWin", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+    }
 
     private void ShowSettings()
     {
