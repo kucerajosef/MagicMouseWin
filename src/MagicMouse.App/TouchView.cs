@@ -61,7 +61,9 @@ public sealed class TouchView : Control
         {
             float px = body.X + (t.X - ReportParser.MinX) / (float)(ReportParser.MaxX - ReportParser.MinX) * w;
             float py = body.Y + (t.Y - ReportParser.MinY) / (float)(ReportParser.MaxY - ReportParser.MinY) * h;
-            float major = Math.Max(8, t.Major * w / 250f), minor = Math.Max(8, t.Minor * w / 250f);
+            // Major/minor axes are in units of 4 sensor units (hid-magicmouse.c reports them << 2).
+            float unit = 4f * w / (ReportParser.MaxX - ReportParser.MinX);
+            float major = Math.Max(6, t.Major * unit), minor = Math.Max(6, t.Minor * unit);
 
             var state = g.Save();
             g.TranslateTransform(px, py);
