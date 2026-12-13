@@ -1,0 +1,15 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 440" role="img" aria-label="Original Magic Mouse, top view">
+<defs>
+<linearGradient id="rim"><stop stop-color="#89929f"/><stop offset=".07" stop-color="#e8edf2"/><stop offset=".5" stop-color="#b9c1cb"/><stop offset=".95" stop-color="#8e99a7"/><stop offset="1" stop-color="#6c7683"/></linearGradient>
+<linearGradient id="body" x1="0" x2=".95" y1=".3" y2=".6"><stop stop-color="#e7ebef"/><stop offset=".08" stop-color="#fff"/><stop offset=".35" stop-color="#fcfdff"/><stop offset=".82" stop-color="#f0f3f6"/><stop offset=".98" stop-color="#e3e7ed"/><stop offset="1" stop-color="#d3dae2"/></linearGradient>
+<radialGradient id="edge" r="50%"><stop offset=".72" stop-color="#fff" stop-opacity="0"/><stop offset=".94" stop-color="#a8b4c5" stop-opacity=".08"/><stop offset="1" stop-color="#808da3" stop-opacity=".3"/></radialGradient>
+<filter id="blur" x="-80%" y="-50%" width="260%" height="200%"><feGaussianBlur stdDeviation="13"/></filter>
+<path id="shell" d="M150 24C229 24 245 65 249 119Q257 212 247 317C240 385 206 406 150 406S60 385 53 317Q43 212 51 119C55 65 71 24 150 24Z"/>
+</defs>
+<use xlink:href="#shell" transform="translate(7 15)" fill="#223661" opacity=".22" filter="url(#blur)"/>
+<use xlink:href="#shell" transform="translate(2 5)" fill="url(#rim)" stroke="#858f9e" stroke-width="1.5"/>
+<use xlink:href="#shell" fill="url(#body)" stroke="#bfc9d5"/>
+<use xlink:href="#shell" fill="url(#edge)"/>
+<path d="M56 133Q57 81 77 57Q97 31 150 31Q206 31 225 60" fill="none" stroke="#fff" stroke-width="4" opacity=".9"/>
+<path d="M237 295Q234 388 164 398" fill="none" stroke="#fff" stroke-width="2" opacity=".75"/>
+</svg>

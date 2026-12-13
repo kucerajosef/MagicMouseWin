@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 304" width="960" height="304" role="img" aria-label="One finger scrolls, a quick horizontal swipe navigates browser history, two fingers switch desktops">
+<defs><g id="mouse"><defs>
+<linearGradient id="rim"><stop stop-color="#89929f"/><stop offset=".07" stop-color="#e8edf2"/><stop offset=".5" stop-color="#b9c1cb"/><stop offset=".95" stop-color="#8e99a7"/><stop offset="1" stop-color="#6c7683"/></linearGradient>
+<linearGradient id="body" x1="0" x2=".95" y1=".3" y2=".6"><stop stop-color="#e7ebef"/><stop offset=".08" stop-color="#fff"/><stop offset=".35" stop-color="#fcfdff"/><stop offset=".82" stop-color="#f0f3f6"/><stop offset=".98" stop-color="#e3e7ed"/><stop offset="1" stop-color="#d3dae2"/></linearGradient>
+<radialGradient id="edge" r="50%"><stop offset=".72" stop-color="#fff" stop-opacity="0"/><stop offset=".94" stop-color="#a8b4c5" stop-opacity=".08"/><stop offset="1" stop-color="#808da3" stop-opacity=".3"/></radialGradient>
+<filter id="blur" x="-80%" y="-50%" width="260%" height="200%"><feGaussianBlur stdDeviation="13"/></filter>
+<path id="shell" d="M150 24C229 24 245 65 249 119Q257 212 247 317C240 385 206 406 150 406S60 385 53 317Q43 212 51 119C55 65 71 24 150 24Z"/>
+</defs>
+<use xlink:href="#shell" transform="translate(7 15)" fill="#223661" opacity=".22" filter="url(#blur)"/>
+<use xlink:href="#shell" transform="translate(2 5)" fill="url(#rim)" stroke="#858f9e" stroke-width="1.5"/>
+<use xlink:href="#shell" fill="url(#body)" stroke="#bfc9d5"/>
+<use xlink:href="#shell" fill="url(#edge)"/>
+<path d="M56 133Q57 81 77 57Q97 31 150 31Q206 31 225 60" fill="none" stroke="#fff" stroke-width="4" opacity=".9"/>
+<path d="M237 295Q234 388 164 398" fill="none" stroke="#fff" stroke-width="2" opacity=".75"/>
+</g>
+<g id="touch"><circle r="19" fill="#2563eb" opacity=".15"/><circle r="10" fill="#2563eb" stroke="#fff" stroke-width="2"/></g></defs>
+<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#132541;text-anchor:middle;font-weight:600;font-size:20px}.label{font-weight:400;font-size:16px;fill:#445675}.x{animation:x 2.8s ease-in-out infinite}.y{animation:y 2.8s ease-in-out infinite}@keyframes x{0%,15%,100%{transform:translateX(-22px)}50%,65%{transform:translateX(22px)}}@keyframes y{0%,15%,100%{transform:translateY(-21px)}50%,65%{transform:translateY(21px)}}@media(prefers-reduced-motion:reduce){.x,.y{animation:none}}</style>
+<rect width="960" height="304" rx="20" fill="#edf3fb"/><path d="M320 38V266M640 38V266" stroke="#cfdded"/>
+<g transform="translate(160 0)"><use xlink:href="#mouse" transform="translate(-75 11) scale(.5)"/><g transform="translate(0 104) rotate(90)" stroke="#225ee2" stroke-width="3" stroke-linecap="round" fill="none"><path d="M-83 0H83M-72 -9L-83 0L-72 9M72 -9L83 0L72 9"/></g><g transform="translate(0 104)"><g class="y"><use xlink:href="#touch"/></g></g><text y="250">Scroll</text><text class="label" y="276">Slide one finger</text></g>
+<g transform="translate(480 0)"><use xlink:href="#mouse" transform="translate(-75 11) scale(.5)"/><g transform="translate(0 104) " stroke="#225ee2" stroke-width="3" stroke-linecap="round" fill="none"><path d="M-83 0H83M-72 -9L-83 0L-72 9M72 -9L83 0L72 9"/></g><g transform="translate(0 104)"><g class="x"><use xlink:href="#touch"/></g></g><text y="250">Back and forward</text><text class="label" y="276">Swipe one finger quickly</text></g>
+<g transform="translate(800 0)"><use xlink:href="#mouse" transform="translate(-75 11) scale(.5)"/><g transform="translate(0 104) " stroke="#225ee2" stroke-width="3" stroke-linecap="round" fill="none"><path d="M-83 0H83M-72 -9L-83 0L-72 9M72 -9L83 0L72 9"/></g><g transform="translate(0 104)"><g class="x"><use xlink:href="#touch" y="-15"/><use xlink:href="#touch" y="15"/></g></g><text y="250">Switch desktops</text><text class="label" y="276">Swipe two fingers quickly</text></g></svg>

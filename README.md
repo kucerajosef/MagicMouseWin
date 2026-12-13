@@ -2,13 +2,23 @@
 
 # MagicMouseWin
 
-Open-source scrolling and gestures for the **Apple Magic Mouse (2009, model A1296, 2×AA)** on Windows 10/11.
+Free, open-source Windows 10 and 11 driver and tray app for the **original Apple Magic Mouse (A1296, two AA batteries)**. Add smooth scrolling, browser gestures and virtual desktop switching. Rechargeable Lightning and USB-C models are unsupported.
 
-[☕ Support MagicMouseWin on Ko-fi](https://ko-fi.com/joku157600)
+[![Release including previews](https://img.shields.io/github/v/release/kucerajosef/MagicMouseWin?include_prereleases&label=release&color=205cdd)](https://github.com/kucerajosef/MagicMouseWin/releases)
+[![Windows build](https://github.com/kucerajosef/MagicMouseWin/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/kucerajosef/MagicMouseWin/actions/workflows/build.yml)
+[![Release downloads](https://img.shields.io/github/downloads/kucerajosef/MagicMouseWin/total)](https://github.com/kucerajosef/MagicMouseWin/releases)
+[![License MIT](https://img.shields.io/badge/license-MIT-385778)](LICENSE)
+[![Support on Ko-fi](https://img.shields.io/badge/Support_on_Ko--fi-ff5e5b?logo=kofi&logoColor=white)](https://ko-fi.com/joku157600)
 
-This is a clean-room implementation. It was written from the publicly documented Magic Mouse protocol (as implemented in the Linux kernel's `drivers/hid/hid-magicmouse.c`), not from any commercial product.
+> [!IMPORTANT]
+> **Preview for Windows x64.** Tested on one PC with one A1296. The installer is unsigned and the driver isn't Microsoft-signed. It requires **Secure Boot off and Windows Test Mode**, which reduce system protection. [Review the requirements](#install) before installing.
 
-> **Preview.** Tested on one PC with one Magic Mouse (A1296). The driver isn't signed by Microsoft yet, so it needs Windows **Test Mode** (see below).
+[![Download for Windows](https://img.shields.io/badge/Download_for_Windows-205cdd?style=for-the-badge)](https://kucerajosef.github.io/MagicMouseWin/#install)
+&nbsp; [Interactive gesture guide](https://kucerajosef.github.io/MagicMouseWin/) · [All releases](https://github.com/kucerajosef/MagicMouseWin/releases) · [Troubleshooting](#if-something-goes-wrong)
+
+![Gesture guide showing one-finger scrolling, quick one-finger browser swipes and two-finger desktop switching](assets/gestures.svg)
+
+## Features
 
 | Feature | Status |
 |---|---|
@@ -79,12 +89,14 @@ The installer's log is in `C:\ProgramData\MagicMouseWin\install.log`. Please att
 
 ## Privacy and security
 
-* No network access, no telemetry. Settings are stored in `%APPDATA%\MagicMouseWin\settings.json`.
+* No telemetry. Scrolling and gestures work offline. The optional Ko-fi buttons open the support page in your browser. Settings are stored in `%APPDATA%\MagicMouseWin\settings.json`.
 * The driver's control device `\\.\MagicMouseFilter` can be opened by users signed in at the PC (not by services, network logons or sandboxed apps), by one program at a time. Changing settings needs write access, and only the known "multi-touch on" commands can be sent to the mouse.
 
 ---
 
 ## How it works
+
+This is a clean-room implementation. It was written from the publicly documented Magic Mouse protocol (as implemented in the Linux kernel's `drivers/hid/hid-magicmouse.c`), not from any commercial product.
 
 ```
  Magic Mouse ──Bluetooth L2CAP──► BthEnum ──► MagicMouseFilter.sys ──► HidBth/HidClass ──► Windows cursor
