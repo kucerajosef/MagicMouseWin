@@ -10,8 +10,7 @@ public sealed class TrayApp : ApplicationContext
     private Settings _settings;
     private SettingsForm? _form;
 
-    // Leave empty to hide the menu item until the project has a Ko-fi page.
-    private static readonly string KoFiUrl = "";
+    private const string KoFiUrl = "https://ko-fi.com/joku157600";
 
     public TrayApp()
     {
@@ -23,11 +22,8 @@ public sealed class TrayApp : ApplicationContext
         menu.Items.Add("Settings…", null, (_, _) => ShowSettings());
         menu.Items.Add(_pauseItem);
         menu.Items.Add(new ToolStripSeparator());
-        if (KoFiUrl.Length > 0)
-        {
-            menu.Items.Add("Support on Ko-fi…", null, (_, _) => OpenKoFi());
-            menu.Items.Add(new ToolStripSeparator());
-        }
+        menu.Items.Add("Support on Ko-fi…", null, (_, _) => OpenKoFi());
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
         menu.Opening += (_, _) => _pauseItem.Checked = _service.Paused;
 
