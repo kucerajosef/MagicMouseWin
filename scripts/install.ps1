@@ -40,11 +40,13 @@ Enable it, then reboot:   bcdedit /set testsigning on
 '@
 }
 
-# Memory integrity (HVCI) refuses test-signed drivers even in test mode.
-$hvci = (Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity -ErrorAction SilentlyContinue).Enabled
-if ($hvci -eq 1) {
-    Write-Warning 'Memory integrity (Windows Security > Device security > Core isolation) is ON and will block this driver. Turn it off and reboot.'
-}
+# Memory integrity (HVCI) can block test-signed drivers. It is only mentioned here; whether it
+# really blocked the driver shows up as problem code 52 in the check at the end.
+$hvciRunning = $false
+try {
+    $dg = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction Stop
+    $hvciRunning = @($dg.SecurityServicesRunning) -contains 2
+} catch { }
 
 # Trust the test certificate the driver was signed with (shipped next to the .sys by the build).
 $cer = Join-Path (Split-Path $DriverPath) 'MagicMouseFilter.cer'
@@ -58,7 +60,15 @@ if (Test-Path $cer) {
 # 2. Copy the binary and register the kernel service.
 $target = Join-Path $env:SystemRoot "System32\drivers\$ServiceName.sys"
 $existing = Test-ServiceExists $ServiceName
-Copy-Item $DriverPath $target -Force
+$sameFile = (Test-Path $target) -and
+    ((Get-FileHash $target).Hash -eq (Get-FileHash $DriverPath).Hash)
+if (-not $sameFile) {
+    try {
+        Copy-Item $DriverPath $target -Force
+    } catch [System.IO.IOException] {
+        throw 'The installed driver is in use and is a different version. Run uninstall.ps1, then install.ps1 again.'
+    }
+}
 if (-not $existing) {
     & sc.exe create $ServiceName type= kernel start= demand error= normal binPath= "System32\drivers\$ServiceName.sys" DisplayName= "Magic Mouse filter" | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'sc.exe create failed' }
@@ -83,7 +93,10 @@ foreach ($id in Get-PresentMagicMouse) {
     $code = (Get-PnpDeviceProperty -InstanceId $id -KeyName DEVPKEY_Device_ProblemCode -ErrorAction SilentlyContinue).Data
     if ($code -and $code -ne 0) {
         $hint = switch ($code) {
-            52 { 'Windows rejected the driver signature (test mode not active, memory integrity on, or untrusted certificate).' }
+            52 {
+                if ($hvciRunning) { 'Windows rejected the driver signature. Memory integrity is on: turn it off (Windows Security > Device security > Core isolation) and reboot.' }
+                else { 'Windows rejected the driver signature (test mode not active or untrusted certificate).' }
+            }
             39 { 'A filter driver could not be loaded. Run uninstall.ps1 to get the mouse working again.' }
             default { 'Run uninstall.ps1 to get the mouse working again.' }
         }
