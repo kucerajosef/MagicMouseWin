@@ -9,6 +9,7 @@ public sealed class SettingsForm : Form
     private readonly Action<Settings> _onChanged;
     private readonly List<Action> _refreshers = new();
     private bool _loading;
+    private readonly ToolTip _tips = new() { AutoPopDelay = 30000, InitialDelay = 400, ReshowDelay = 100 };
 
     private readonly Label _nameLabel = new() { AutoSize = true, Font = new Font(SystemFonts.MessageBoxFont!.FontFamily, 10f, FontStyle.Bold) };
     private readonly Label _statusLabel = new() { AutoSize = true, MaximumSize = new Size(230, 0) };
@@ -70,29 +71,34 @@ public sealed class SettingsForm : Form
             copy.Text = "Copied!";
         };
 
+        Tip(_touchView, "Picture of the mouse surface. With \"Live touches\" on, each finger shows as a blue oval\n(grey = palm or edge contact, ignored). The shaded strip is the middle-click zone.");
+        Tip(live, "Show your fingers on the picture above in real time. Only for checking; it changes nothing.");
+        Tip(pause, "Temporarily stop scrolling, swipes and taps. The cursor and normal clicks keep working.");
+        Tip(reEnable, "Send the \"turn on multi-touch\" command to the mouse again.\nUse it if scrolling stops working, e.g. after the mouse went to sleep.");
+        Tip(copy, "Copy the technical status below to the clipboard, to paste into a bug report.");
         return Group("Device", _nameLabel, _statusLabel, _touchView, live, _batteryLabel, _battery, pause, reEnable, copy, _diagLabel);
     }
 
     private Control ScrollGroup() => Group("Scrolling",
-        Check("Scrolling", s => s.ScrollEnabled, (s, v) => s.ScrollEnabled = v),
-        Check("No horizontal scrolling", s => s.NoHorizontalScroll, (s, v) => s.NoHorizontalScroll = v, 1, s => s.ScrollEnabled),
-        Check("Inverse vertical direction", s => s.InvertVertical, (s, v) => s.InvertVertical = v, 1, s => s.ScrollEnabled),
-        Check("Inverse horizontal direction", s => s.InvertHorizontal, (s, v) => s.InvertHorizontal = v, 1, s => s.ScrollEnabled && !s.NoHorizontalScroll),
-        Check("Scroll only vertically or horizontally", s => s.AxisLock, (s, v) => s.AxisLock = v, 1, s => s.ScrollEnabled && !s.NoHorizontalScroll),
-        Check("No scrolling while the mouse moves", s => s.NoScrollWhileMoving, (s, v) => s.NoScrollWhileMoving = v, 1, s => s.ScrollEnabled),
-        Check("Smooth scrolling", s => s.SmoothScrolling, (s, v) => s.SmoothScrolling = v, 1, s => s.ScrollEnabled),
-        Check("Momentum (keep gliding after lift)", s => s.Momentum, (s, v) => s.Momentum = v, 1, s => s.ScrollEnabled),
-        Slider("Speed", s => s.ScrollSpeed, (s, v) => s.ScrollSpeed = v, 0.25, 4, log: true, enabled: s => s.ScrollEnabled),
-        Slider("Acceleration", s => s.ScrollAcceleration, (s, v) => s.ScrollAcceleration = v, 0, 1, enabled: s => s.ScrollEnabled),
-        Combo("Fingers", s => s.ScrollFingers, (s, v) => s.ScrollFingers = v,
+        Tip(Check("Scrolling", s => s.ScrollEnabled, (s, v) => s.ScrollEnabled = v), "Scroll by sliding a finger on the top of the mouse."),
+        Tip(Check("No horizontal scrolling", s => s.NoHorizontalScroll, (s, v) => s.NoHorizontalScroll = v, 1, s => s.ScrollEnabled), "Only scroll up and down. Sideways finger movement is ignored."),
+        Tip(Check("Inverse vertical direction", s => s.InvertVertical, (s, v) => s.InvertVertical = v, 1, s => s.ScrollEnabled), "Off: finger toward the front scrolls up, like a mouse wheel.\nOn: the page follows your finger, like a touchscreen (\"natural\" scrolling)."),
+        Tip(Check("Inverse horizontal direction", s => s.InvertHorizontal, (s, v) => s.InvertHorizontal = v, 1, s => s.ScrollEnabled && !s.NoHorizontalScroll), "Swap the direction of sideways scrolling."),
+        Tip(Check("Scroll only vertically or horizontally", s => s.AxisLock, (s, v) => s.AxisLock = v, 1, s => s.ScrollEnabled && !s.NoHorizontalScroll), "Lock each scroll to the first direction you move in,\nso a slightly diagonal swipe does not also scroll sideways."),
+        Tip(Check("No scrolling while the mouse moves", s => s.NoScrollWhileMoving, (s, v) => s.NoScrollWhileMoving = v, 1, s => s.ScrollEnabled), "Ignore finger movement while you are moving the mouse itself.\nHelps if pages scroll by accident when you move the cursor."),
+        Tip(Check("Smooth scrolling", s => s.SmoothScrolling, (s, v) => s.SmoothScrolling = v, 1, s => s.ScrollEnabled), "On: scroll in small, smooth steps (apps that support it scroll pixel by pixel).\nOff: scroll in whole wheel notches, like a classic mouse wheel."),
+        Tip(Check("Momentum (keep gliding after lift)", s => s.Momentum, (s, v) => s.Momentum = v, 1, s => s.ScrollEnabled), "After a quick flick, keep scrolling for a moment and slow down, like on a phone."),
+        Tip(Slider("Speed", s => s.ScrollSpeed, (s, v) => s.ScrollSpeed = v, 0.25, 4, log: true, enabled: s => s.ScrollEnabled), "How far a page scrolls for a given finger movement. Left = slower, right = faster."),
+        Tip(Slider("Acceleration", s => s.ScrollAcceleration, (s, v) => s.ScrollAcceleration = v, 0, 1, enabled: s => s.ScrollEnabled), "How much faster scrolling gets when you move the finger quickly.\nLeft = always the same speed; right = fast flicks scroll much further."),
+        Tip(Combo("Fingers", s => s.ScrollFingers, (s, v) => s.ScrollFingers = v,
             new[] { ("Scroll with 1 or 2 fingers", ScrollFingers.OneOrTwo), ("Scroll with 1 finger", ScrollFingers.One), ("Scroll with 2 fingers", ScrollFingers.Two) },
-            s => s.ScrollEnabled));
+            s => s.ScrollEnabled), "How many fingers scroll. \"1 finger\" avoids accidental scrolling when two fingers rest on the mouse;\n\"2 fingers\" avoids it when one finger rests there."));
 
     private Control ClickGroup() => Group("Clicks",
-        Check("Move cursor from the app (turn off only if the driver moves it)", s => s.AppMovesCursor, (s, v) => s.AppMovesCursor = v),
-        Slider("Cursor speed", s => s.PointerSpeed, (s, v) => s.PointerSpeed = v, 0.1, 2, log: true, enabled: s => s.AppMovesCursor),
-        Check("Middle click (click in the middle)", s => s.MiddleClick, (s, v) => s.MiddleClick = v),
-        Slider("Zone width", s => s.MiddleZoneWidth, (s, v) => s.MiddleZoneWidth = v, 0.1, 0.6, enabled: s => s.MiddleClick));
+        Tip(Check("Move cursor from the app (turn off only if the driver moves it)", s => s.AppMovesCursor, (s, v) => s.AppMovesCursor = v), "Needed while multi-touch is on: the mouse then sends its movement in a format Windows\ndoes not understand, so the app moves the cursor. Leave this on."),
+        Tip(Slider("Cursor speed", s => s.PointerSpeed, (s, v) => s.PointerSpeed = v, 0.1, 2, log: true, enabled: s => s.AppMovesCursor), "How fast the cursor moves. Left = slower, right = faster.\nWindows' own pointer speed and \"Enhance pointer precision\" also apply on top of this."),
+        Tip(Check("Middle click (click in the middle)", s => s.MiddleClick, (s, v) => s.MiddleClick = v), "Pressing with your finger in the middle of the mouse gives a middle click\n(open a link in a new tab, close a tab, ...). The zone is shaded on the picture."),
+        Tip(Slider("Zone width", s => s.MiddleZoneWidth, (s, v) => s.MiddleZoneWidth = v, 0.1, 0.6, enabled: s => s.MiddleClick), "Width of the middle-click zone. Left = narrow strip, right = wide."));
 
     private static readonly (string, TapAction)[] TapActions =
     {
@@ -101,23 +107,24 @@ public sealed class SettingsForm : Form
     };
 
     private Control TapGroup() => Group("Tap to click",
-        Combo("1 finger tap", s => s.OneFingerTap, (s, v) => s.OneFingerTap = v, TapActions),
-        Combo("2 finger tap", s => s.TwoFingerTap, (s, v) => s.TwoFingerTap = v, TapActions),
-        Combo("3 finger tap", s => s.ThreeFingerTap, (s, v) => s.ThreeFingerTap = v, TapActions));
+        Tip(Combo("1 finger tap", s => s.OneFingerTap, (s, v) => s.OneFingerTap = v, TapActions), "What a light tap with one finger does (touching without pressing the button).\nOff is safest: just resting a finger can count as a tap."),
+        Tip(Combo("2 finger tap", s => s.TwoFingerTap, (s, v) => s.TwoFingerTap = v, TapActions), "What a light tap with two fingers at once does."),
+        Tip(Combo("3 finger tap", s => s.ThreeFingerTap, (s, v) => s.ThreeFingerTap = v, TapActions), "What a light tap with three fingers at once does."));
 
     private Control GestureGroup() => Group("Gestures",
-        Check("1 finger fast swipe: Back / Forward", s => s.OneFingerSwipeBackForward, (s, v) => s.OneFingerSwipeBackForward = v),
-        Check("Swap direction", s => s.SwapOneFingerSwipe, (s, v) => s.SwapOneFingerSwipe = v, 1, s => s.OneFingerSwipeBackForward),
-        Slider("Sensitivity", s => s.OneFingerSwipeSensitivity, (s, v) => s.OneFingerSwipeSensitivity = v, 0, 1, enabled: s => s.OneFingerSwipeBackForward),
-        Check("2 finger fast swipe: switch desktops", s => s.TwoFingerSwipeDesktops, (s, v) => s.TwoFingerSwipeDesktops = v),
-        Check("Swap direction", s => s.SwapTwoFingerSwipe, (s, v) => s.SwapTwoFingerSwipe = v, 1, s => s.TwoFingerSwipeDesktops),
-        Check("2 finger fast swipe up/down: Task View / Desktop", s => s.TwoFingerVerticalSwipe, (s, v) => s.TwoFingerVerticalSwipe = v),
-        Slider("Sensitivity", s => s.TwoFingerSwipeSensitivity, (s, v) => s.TwoFingerSwipeSensitivity = v, 0, 1,
-            enabled: s => s.TwoFingerSwipeDesktops || s.TwoFingerVerticalSwipe));
+        Tip(Check("1 finger fast swipe: Back / Forward", s => s.OneFingerSwipeBackForward, (s, v) => s.OneFingerSwipeBackForward = v), "A quick sideways flick with one finger goes Back or Forward in the browser and Explorer."),
+        Tip(Check("Swap direction", s => s.SwapOneFingerSwipe, (s, v) => s.SwapOneFingerSwipe = v, 1, s => s.OneFingerSwipeBackForward), "Reverse which flick direction does what."),
+        Tip(Slider("Sensitivity", s => s.OneFingerSwipeSensitivity, (s, v) => s.OneFingerSwipeSensitivity = v, 0, 1, enabled: s => s.OneFingerSwipeBackForward), "How easily the flick triggers. Right = a shorter flick is enough (but it also triggers by accident more often)."),
+        Tip(Check("2 finger fast swipe: switch desktops", s => s.TwoFingerSwipeDesktops, (s, v) => s.TwoFingerSwipeDesktops = v), "A quick sideways flick with two fingers switches between Windows virtual desktops."),
+        Tip(Check("Swap direction", s => s.SwapTwoFingerSwipe, (s, v) => s.SwapTwoFingerSwipe = v, 1, s => s.TwoFingerSwipeDesktops), "Reverse which flick direction does what."),
+        Tip(Check("2 finger fast swipe up/down: Task View / Desktop", s => s.TwoFingerVerticalSwipe, (s, v) => s.TwoFingerVerticalSwipe = v), "A quick flick with two fingers: up (away from you) opens Task View, down shows the desktop."),
+        Tip(Slider("Sensitivity", s => s.TwoFingerSwipeSensitivity, (s, v) => s.TwoFingerSwipeSensitivity = v, 0, 1,
+            enabled: s => s.TwoFingerSwipeDesktops || s.TwoFingerVerticalSwipe), "How easily the flick triggers. Right = a shorter flick is enough (but it also triggers by accident more often)."));
 
     private Control AppGroup()
     {
         var reset = new Button { Text = "Restore defaults", AutoSize = true };
+        Tip(reset, "Put every setting back to its default (except \"Start with Windows\").");
         reset.Click += (_, _) =>
         {
             bool autostart = _settings.StartWithWindows;
@@ -126,22 +133,31 @@ public sealed class SettingsForm : Form
             Reload();
         };
         var folder = new LinkLabel { Text = "Open settings folder", AutoSize = true };
+        Tip(folder, "Open the folder with settings.json, where the app keeps your settings.");
         folder.LinkClicked += (_, _) =>
         {
             Directory.CreateDirectory(SettingsStore.Folder);
             System.Diagnostics.Process.Start("explorer.exe", SettingsStore.Folder);
         };
         return Group("App",
-            Check("Start with Windows", s => s.StartWithWindows, (s, v) => s.StartWithWindows = v),
+            Tip(Check("Start with Windows", s => s.StartWithWindows, (s, v) => s.StartWithWindows = v), "Start the app automatically when you sign in. Without the app, scrolling and gestures do not work."),
             new Label
             {
                 AutoSize = true, MaximumSize = new Size(300, 0), ForeColor = SystemColors.GrayText,
-                Text = "Left-handed mode and pointer speed: Windows Settings > Bluetooth & devices > Mouse.",
+                Text = "Left-handed mode, pointer speed and \"Enhance pointer precision\": Windows Settings > Bluetooth & devices > Mouse. Hover over any option for an explanation.",
             },
             reset, folder);
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /// <summary>Attach a tooltip to a control and everything in it (label and slider of a row).</summary>
+    private T Tip<T>(T control, string text) where T : Control
+    {
+        _tips.SetToolTip(control, text);
+        foreach (Control child in control.Controls) Tip(child, text);
+        return control;
+    }
 
     private static Control Column(params Control[] children)
     {

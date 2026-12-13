@@ -10,7 +10,7 @@
     <AssemblyName>MagicMouseWin</AssemblyName>
     <RootNamespace>MagicMouse.App</RootNamespace>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>0.3.2</Version>
+    <Version>0.3.3</Version>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\MagicMouse.Core\MagicMouse.Core.csproj" />
