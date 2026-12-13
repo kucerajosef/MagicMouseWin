@@ -18,6 +18,9 @@ public sealed class GestureEngine
     public const double MomentumDecayMs = 350;
     public const double MomentumMinVelocity = 0.15; // wheel units per ms to start
     public const double MomentumStopVelocity = 0.02;
+    /// <summary>Moving the mouse this far (sensor units) stops momentum scrolling, so it
+    /// does not carry on into whatever window the cursor moves over.</summary>
+    public const double MomentumCancelMove = 20;
 
     private readonly IInputSink _out;
     private readonly object _lock = new();
@@ -41,6 +44,7 @@ public sealed class GestureEngine
     private double _lastScrollT = double.NegativeInfinity;
     private bool _momentum;
     private double _lastTick;
+    private double _momentumMove;
 
     private double _lastMoveT = double.NegativeInfinity;
     private double _moveRemX, _moveRemY;   // sub-pixel remainder of scaled cursor movement
@@ -106,6 +110,7 @@ public sealed class GestureEngine
             double move = Math.Abs(r.Dx) + Math.Abs(r.Dy);
             if (move > 2) _lastMoveT = t;
             if (_inSession) _mouseTravelInSession += move;
+            if (_momentum && (_momentumMove += move) > MomentumCancelMove) StopMomentum();
 
             if (r.Left || r.Right)
             {
@@ -144,11 +149,15 @@ public sealed class GestureEngine
             _velV *= decay;
             _velH *= decay;
             if (Math.Abs(_velV) < MomentumStopVelocity && Math.Abs(_velH) < MomentumStopVelocity)
-            {
-                _momentum = false;
-                _accV = _accH = 0;
-            }
+                StopMomentum();
         }
+    }
+
+    private void StopMomentum()
+    {
+        _momentum = false;
+        _velV = _velH = 0;
+        _accV = _accH = 0;
     }
 
     public bool IsMomentumActive
@@ -264,6 +273,7 @@ public sealed class GestureEngine
             && (Math.Abs(_velV) >= MomentumMinVelocity || Math.Abs(_velH) >= MomentumMinVelocity))
         {
             _momentum = true;
+            _momentumMove = 0;
             _lastTick = t;
         }
     }

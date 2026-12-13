@@ -264,6 +264,25 @@ public class EngineTests
     }
 
     [Fact]
+    public void Moving_the_mouse_stops_momentum()
+    {
+        var s = Quiet();
+        s.Momentum = true;
+        var rig = new Rig(s);
+        rig.Drag(10, 0, -600, new F(1, 0, 500));
+        rig.Lift();
+        Assert.True(rig.Engine.IsMomentumActive);
+        rig.SendRaw(Mm1.Report(3, 2, false, false));   // tiny jitter keeps it going
+        Assert.True(rig.Engine.IsMomentumActive);
+        rig.SendRaw(Mm1.Report(25, 0, false, false));
+        Assert.False(rig.Engine.IsMomentumActive);
+        int total = rig.Out.WheelTotal;
+        rig.T += 50;
+        rig.Engine.Tick(rig.T);
+        Assert.Equal(total, rig.Out.WheelTotal);
+    }
+
+    [Fact]
     public void New_touch_stops_momentum()
     {
         var s = Quiet();
