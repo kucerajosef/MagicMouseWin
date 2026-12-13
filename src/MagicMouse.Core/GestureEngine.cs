@@ -21,6 +21,15 @@ public sealed class GestureEngine
     /// <summary>Moving the mouse this far (sensor units) stops momentum scrolling, so it
     /// does not carry on into whatever window the cursor moves over.</summary>
     public const double MomentumCancelMove = 20;
+    // Click guard: a finger rolls a little when you press the mouse. Scrolling only
+    // starts after this much travel (sensor units, ~43 per mm) at ClickScrollGuard = 1...
+    public const double GuardMaxStartTravel = 160;
+    // ...not within this long after a button is released...
+    public const double GuardMaxReleaseHoldMs = 300;
+    // ...and has to start over after the finger rests this long (movement below
+    // GuardRestMove per report counts as resting).
+    public const double GuardRestMs = 250;
+    public const double GuardRestMove = 2;
 
     private readonly IInputSink _out;
     private readonly object _lock = new();
@@ -45,6 +54,13 @@ public sealed class GestureEngine
     private bool _momentum;
     private double _lastTick;
     private double _momentumMove;
+
+    // Click guard
+    private bool _scrollArmed;
+    private double _guardTravel;
+    private double _lastFingerMotionT = double.NegativeInfinity;
+    private double _releaseT = double.NegativeInfinity;
+    private bool _buttonDown;
 
     private double _lastMoveT = double.NegativeInfinity;
     private double _moveRemX, _moveRemY;   // sub-pixel remainder of scaled cursor movement
@@ -112,11 +128,18 @@ public sealed class GestureEngine
             if (_inSession) _mouseTravelInSession += move;
             if (_momentum && (_momentumMove += move) > MomentumCancelMove) StopMomentum();
 
-            if (r.Left || r.Right)
+            bool down = r.Left || r.Right;
+            if (down)
             {
                 _clickedInSession = true;
                 _momentum = false;
+                DisarmScroll();
             }
+            else if (_buttonDown)
+            {
+                _releaseT = t;
+            }
+            _buttonDown = down;
 
             if (_s.MiddleClick || _s.AppMovesCursor)
             {
@@ -219,7 +242,37 @@ public sealed class GestureEngine
 
         if (!_s.ScrollEnabled || !FingerCountAllowed(active.Count)) return;
         if (_s.NoScrollWhileMoving && t - _lastMoveT < 150) return;
+        if (!PassClickGuard(cdx, cdy, t)) return;
         Scroll(cdx, cdy, t);
+    }
+
+    /// <summary>
+    /// Keeps the small finger roll of a click from scrolling: scrolling starts only
+    /// after the finger has really travelled, not right after a click, and starts
+    /// over when the finger rests (it may be about to click).
+    /// </summary>
+    private bool PassClickGuard(double dx, double dy, double t)
+    {
+        double guard = Math.Clamp(_s.ClickScrollGuard, 0, 1);
+        if (guard == 0) return true;
+
+        double m = Math.Abs(dy) + (_s.NoHorizontalScroll ? 0 : Math.Abs(dx));
+        if (_scrollArmed && t - _lastFingerMotionT > GuardRestMs) DisarmScroll();
+        if (m >= GuardRestMove) _lastFingerMotionT = t;
+        if (_scrollArmed) return true;
+
+        if (t - _releaseT < guard * GuardMaxReleaseHoldMs) return false;
+        _guardTravel += m;
+        if (_guardTravel < guard * GuardMaxStartTravel) return false;
+        _scrollArmed = true;
+        return true;
+    }
+
+    private void DisarmScroll()
+    {
+        _scrollArmed = false;
+        _guardTravel = 0;
+        _accV = _accH = 0;
     }
 
     private void BeginSession(double t)
@@ -233,6 +286,8 @@ public sealed class GestureEngine
         _maxTravel.Clear();
         _axis = 0;
         _lockX = _lockY = 0;
+        _scrollArmed = false;
+        _guardTravel = 0;
         _accV = _accH = 0;
         _velV = _velH = 0;
         _momentum = false;

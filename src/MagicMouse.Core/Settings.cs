@@ -25,6 +25,11 @@ public sealed class Settings
     /// <summary>Scroll acceleration, 0 .. 1.</summary>
     public double ScrollAcceleration { get; set; } = 0.5;
     public ScrollFingers ScrollFingers { get; set; } = ScrollFingers.OneOrTwo;
+    /// <summary>
+    /// Click guard, 0 .. 1: ignore the small finger roll of a click. Higher = more
+    /// finger travel needed before scrolling starts (0 = scroll immediately).
+    /// </summary>
+    public double ClickScrollGuard { get; set; } = 0.5;
 
     // Pointer
     /// <summary>

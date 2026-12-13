@@ -13,7 +13,72 @@ public class EngineTests
         TwoFingerSwipeDesktops = false,
         ScrollAcceleration = 0,
         PointerSpeed = 1,
+        ClickScrollGuard = 0,
     };
+
+    private static Settings Guarded()
+    {
+        var s = Quiet();
+        s.ClickScrollGuard = 0.5;   // default: 80 sensor units to start, 150 ms after a release
+        return s;
+    }
+
+    /// <summary>One finger at (0, y) moving by dy per report, button as given.</summary>
+    private static void Roll(Rig rig, int frames, ref int y, int dy, bool left)
+    {
+        for (int i = 0; i < frames; i++)
+        {
+            y += dy;
+            rig.SendRaw(Mm1.Report(0, 0, left, false, new F(1, 0, y)));
+        }
+    }
+
+    [Fact]
+    public void Finger_roll_while_clicking_does_not_scroll()
+    {
+        var rig = new Rig(Guarded());
+        int y = 500;
+        rig.Send(new F(1, 0, y, 0x30));
+        Roll(rig, 6, ref y, -10, left: false);  // finger rolls as the press builds up (60 units)
+        Roll(rig, 5, ref y, -10, left: true);   // the click
+        Roll(rig, 3, ref y, -10, left: false);  // springing back after release
+        Assert.Equal(0, rig.Out.WheelTotal);
+    }
+
+    [Fact]
+    public void Click_guard_still_lets_a_real_scroll_through()
+    {
+        var rig = new Rig(Guarded());
+        rig.Drag(30, 0, -600, new F(1, 0, 500));
+        Assert.InRange(rig.Out.WheelTotal, 450, 540);   // the first ~80 units start the scroll
+    }
+
+    [Fact]
+    public void No_scroll_right_after_a_click()
+    {
+        var rig = new Rig(Guarded());
+        int y = 500;
+        rig.Send(new F(1, 0, y, 0x30));
+        Roll(rig, 2, ref y, 0, left: true);
+        Roll(rig, 10, ref y, -10, left: false);  // 100 units within ~110 ms of the release
+        Assert.Equal(0, rig.Out.WheelTotal);
+        Roll(rig, 20, ref y, -10, left: false);  // then a real scroll
+        Assert.True(rig.Out.WheelTotal > 50);
+    }
+
+    [Fact]
+    public void Resting_finger_needs_to_travel_again_before_scrolling()
+    {
+        var rig = new Rig(Guarded());
+        int y = 900;
+        rig.Send(new F(1, 0, y, 0x30));
+        Roll(rig, 30, ref y, -20, left: false);  // scroll
+        int scrolled = rig.Out.WheelTotal;
+        Assert.True(scrolled > 400);
+        Roll(rig, 30, ref y, 0, left: false);    // finger rests ~330 ms
+        Roll(rig, 6, ref y, -10, left: false);   // roll before a click
+        Assert.Equal(scrolled, rig.Out.WheelTotal);
+    }
 
     [Fact]
     public void Finger_toward_front_scrolls_up()
