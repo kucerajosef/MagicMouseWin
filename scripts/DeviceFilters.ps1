@@ -112,6 +112,22 @@ function Test-ServiceExists([string]$Name) {
     Test-Path -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$Name"
 }
 
+# A deleted service whose driver is still loaded keeps its registry key (with DeleteFlag)
+# until the driver unloads; Windows then removes the key.
+function Test-ServicePendingDelete([string]$Name) {
+    $key = "HKLM:\SYSTEM\CurrentControlSet\Services\$Name"
+    (Test-Path -LiteralPath $key) -and
+        ($null -ne (Get-ItemProperty -LiteralPath $key -Name DeleteFlag -ErrorAction SilentlyContinue))
+}
+
+function Wait-ServiceGone([string]$Name, [int]$Seconds = 15) {
+    for ($i = 0; $i -lt $Seconds; $i++) {
+        if (-not (Test-ServiceExists $Name)) { return $true }
+        Start-Sleep -Seconds 1
+    }
+    -not (Test-ServiceExists $Name)
+}
+
 function Restart-MagicMouse([string[]]$InstanceIds) {
     foreach ($id in $InstanceIds) {
         Write-Host "Restarting $id"

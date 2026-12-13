@@ -59,6 +59,16 @@ if (Test-Path $cer) {
 
 # 2. Copy the binary and register the kernel service.
 $target = Join-Path $env:SystemRoot "System32\drivers\$ServiceName.sys"
+if (Test-ServicePendingDelete $ServiceName) {
+    # A previous uninstall deleted the service while the driver was loaded. Unload it now,
+    # otherwise Windows removes the service later and the mouse fails with code 19.
+    Write-Host 'Waiting for the previous driver to unload...'
+    [void]([MmfSetupApi]::Update($DevicePattern, $ServiceName, $false))
+    Restart-MagicMouse (Get-PresentMagicMouse)
+    if (-not (Wait-ServiceGone $ServiceName 15)) {
+        throw 'The previous driver is still loaded. Switch the mouse off, or reboot, then run install.ps1 again.'
+    }
+}
 $existing = Test-ServiceExists $ServiceName
 $sameFile = (Test-Path $target) -and
     ((Get-FileHash $target).Hash -eq (Get-FileHash $DriverPath).Hash)
@@ -98,10 +108,14 @@ foreach ($id in Get-PresentMagicMouse) {
                 else { 'Windows rejected the driver signature (test mode not active or untrusted certificate).' }
             }
             39 { 'A filter driver could not be loaded. Run uninstall.ps1 to get the mouse working again.' }
+            19 { 'The driver service is missing. Run install.ps1 again.' }
             default { 'Run uninstall.ps1 to get the mouse working again.' }
         }
         Write-Warning "The mouse reports problem code $code. $hint"
     }
+}
+if (-not (Test-ServiceExists $ServiceName)) {
+    throw 'The driver service disappeared during installation. Run install.ps1 again.'
 }
 $state = (& sc.exe query $ServiceName | Select-String 'STATE').ToString().Trim()
 Write-Host "Driver: $state"
