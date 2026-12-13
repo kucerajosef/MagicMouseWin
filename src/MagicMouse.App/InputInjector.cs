@@ -9,6 +9,10 @@ public sealed unsafe class InputInjector : IInputSink
     // Tags our own events so they can be recognised in hooks if ever needed.
     private const nint Signature = 0x4D4D5749; // "MMWI"
 
+    // Diagnostics
+    public long Moves, MoveTravel, Sent, Failed;
+    public int LastError;
+
     public void Wheel(int delta) => Mouse(MOUSEEVENTF_WHEEL, delta);
     public void HWheel(int delta) => Mouse(MOUSEEVENTF_HWHEEL, delta);
 
@@ -16,7 +20,9 @@ public sealed unsafe class InputInjector : IInputSink
     {
         var input = new INPUT { type = INPUT_MOUSE };
         input.u.mi = new MOUSEINPUT { dx = dx, dy = dy, dwFlags = MOUSEEVENTF_MOVE, dwExtraInfo = Signature };
-        SendInput(1, &input, sizeof(INPUT));
+        Interlocked.Increment(ref Moves);
+        Interlocked.Add(ref MoveTravel, Math.Abs(dx) + Math.Abs(dy));
+        Send(&input, 1);
     }
 
     public void Button(MouseButton button, bool down)
@@ -42,7 +48,7 @@ public sealed unsafe class InputInjector : IInputSink
             inputs[i] = Key(keys[i], false);
             inputs[n - 1 - i] = Key(keys[i], true);
         }
-        SendInput((uint)n, inputs, sizeof(INPUT));
+        Send(inputs, n);
     }
 
     private static INPUT Key(ushort vk, bool up)
@@ -58,10 +64,21 @@ public sealed unsafe class InputInjector : IInputSink
         return input;
     }
 
-    private static void Mouse(uint flags, int data)
+    private void Mouse(uint flags, int data)
     {
         var input = new INPUT { type = INPUT_MOUSE };
         input.u.mi = new MOUSEINPUT { dwFlags = flags, mouseData = unchecked((uint)data), dwExtraInfo = Signature };
-        SendInput(1, &input, sizeof(INPUT));
+        Send(&input, 1);
+    }
+
+    private void Send(INPUT* inputs, int n)
+    {
+        Interlocked.Increment(ref Sent);
+        if (SendInput((uint)n, inputs, sizeof(INPUT)) != (uint)n)
+        {
+            // 0 with no error usually means another program (UIPI: an elevated window) blocked it.
+            LastError = System.Runtime.InteropServices.Marshal.GetLastWin32Error();
+            Interlocked.Increment(ref Failed);
+        }
     }
 }

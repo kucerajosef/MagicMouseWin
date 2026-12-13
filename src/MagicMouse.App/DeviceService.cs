@@ -35,9 +35,16 @@ public sealed class DeviceService : IDisposable
                $"Driver v{i.Version}, control channel {(i.HasControl ? "yes" : "no")}, interrupt channel {(i.HasInterrupt ? "yes" : "no")}, generation {i.Generation}, " +
                $"flags 0x{i.Flags:X}, driver reports {i.ReportsSeen}, dropped {i.Dropped}\r\n" +
                $"App reports {Reports}, touch reports {TouchReports}, enable attempts {EnableAttempts}, cursor by {(_settings.AppMovesCursor ? "app" : "driver")}\r\n" +
-               $"HID: {HidLayout ??= HidInfo.Layout()}";
+               $"HID: {HidLayout ??= HidInfo.Layout()}\r\n" +
+               $"Input: moves {_injector.Moves} (travel {_injector.MoveTravel}), sent {_injector.Sent}, failed {_injector.Failed}" +
+               (_injector.Failed > 0 ? $" (error {_injector.LastError})" : "") +
+               $", unparsed {_unparsed}{(_lastUnparsed is null ? "" : $" (last {_lastUnparsed})")}, reader errors {_readerErrors}" +
+               (_lastReaderError is null ? "" : $" ({_lastReaderError})");
     }
     private string? HidLayout;
+    private readonly InputInjector _injector;
+    private long _unparsed, _readerErrors;
+    private string? _lastUnparsed, _lastReaderError;
     public double NowMs => _clock.Elapsed.TotalMilliseconds;
     public event Action? Changed;
 
@@ -52,7 +59,8 @@ public sealed class DeviceService : IDisposable
 
     public DeviceService(Settings settings)
     {
-        Engine = new GestureEngine(new InputInjector(), settings);
+        _injector = new InputInjector();
+        Engine = new GestureEngine(_injector, settings);
         _settings = settings.Clone();
         _worker = new Thread(WorkerLoop) { IsBackground = true, Name = "MagicMouse worker" };
         _ticker = new Thread(TickLoop) { IsBackground = true, Name = "MagicMouse momentum" };
@@ -208,13 +216,22 @@ public sealed class DeviceService : IDisposable
             {
                 n = client.Read(buf);
             }
-            catch (Exception)
+            catch (Exception e)
             {
-                return; // handle closed / cancelled; the worker reconnects
+                Interlocked.Increment(ref _readerErrors);
+                _lastReaderError = e.Message;
+                if (_stop.IsCancellationRequested || !ReferenceEquals(client, _client)) return; // closed: worker reopened
+                Thread.Sleep(50);
+                continue;
             }
 
             var report = ReportParser.Parse(buf.AsSpan(0, n));
-            if (report is null) continue;
+            if (report is null)
+            {
+                Interlocked.Increment(ref _unparsed);
+                _lastUnparsed = $"{n} bytes: {Convert.ToHexString(buf, 0, Math.Min(n, 8))}";
+                continue;
+            }
             LastReportMs = NowMs;
             Interlocked.Increment(ref _reports);
             if (report.HasTouchData) Interlocked.Increment(ref _touchReports);
