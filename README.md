@@ -4,7 +4,7 @@
 
 Open-source scrolling and gestures for the **Apple Magic Mouse (2009, model A1296, 2×AA)** on Windows 10/11.
 
-<!-- [☕ Support MagicMouseWin on Ko-fi](https://ko-fi.com/KO_FI_USERNAME) -->
+[☕ Support MagicMouseWin on Ko-fi](https://ko-fi.com/joku157600)
 
 This is a clean-room implementation. It was written from the publicly documented Magic Mouse protocol (as implemented in the Linux kernel's `drivers/hid/hid-magicmouse.c`), not from any commercial product.
 
