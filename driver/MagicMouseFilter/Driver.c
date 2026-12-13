@@ -273,12 +273,20 @@ FilterRememberChannel(_In_ PFILTER_CONTEXT ctx,
  *   GET/SET_PROTOCOL (0x6/0x7) and SET_IDLE (0x9) only on the control channel.
  */
 static VOID
-FilterLearnFromTraffic(_In_ PFILTER_CONTEXT ctx, _In_ L2CAP_CHANNEL_HANDLE handle, _In_ UCHAR header)
+FilterLearnFromTraffic(_In_ PFILTER_CONTEXT ctx, _In_ L2CAP_CHANNEL_HANDLE handle,
+                       _In_ BTH_ADDR addr, _In_ UCHAR header)
 {
     UCHAR type = (UCHAR)(header >> 4);
 
     if (handle == NULL) {
         return;
+    }
+    /* Channels learned from traffic (no open seen) still need the address
+     * for the BRB we send; every ACL transfer carries it. */
+    if (addr != 0) {
+        WdfSpinLockAcquire(g.Lock);
+        ctx->BtAddress = addr;
+        WdfSpinLockRelease(g.Lock);
     }
     if (header == HIDP_DATA_INPUT) {
         WdfSpinLockAcquire(g.Lock);
@@ -436,7 +444,7 @@ FilterBrbCompletion(_In_ WDFREQUEST Request,
                 PUCHAR buf = AclBuffer(t);
                 if (buf != NULL && len > 0) {
                     ULONG newLen;
-                    FilterLearnFromTraffic(ctx, t->ChannelHandle, buf[0]);
+                    FilterLearnFromTraffic(ctx, t->ChannelHandle, t->BtAddress, buf[0]);
                     newLen = FilterProcessInbound(ctx, buf, len);
                     if (newLen != 0 && newLen < len) {
                         t->RemainingBufferSize += len - newLen;
@@ -488,7 +496,7 @@ FilterEvtIoInternalDeviceControl(_In_ WDFQUEUE Queue,
                 } else if (t->BufferSize > 0) {
                     PUCHAR buf = AclBuffer(t);
                     if (buf != NULL) {
-                        FilterLearnFromTraffic(ctx, t->ChannelHandle, buf[0]);
+                        FilterLearnFromTraffic(ctx, t->ChannelHandle, t->BtAddress, buf[0]);
                     }
                 }
                 break;
@@ -548,6 +556,9 @@ FilterSendSetFeature(_In_ WDFDEVICE device, _In_reads_bytes_(len) const UCHAR *r
     WdfSpinLockRelease(g.Lock);
     if (channel == NULL) {
         return STATUS_DEVICE_NOT_CONNECTED;
+    }
+    if (addr == 0) {
+        return STATUS_INVALID_ADDRESS;   /* distinct from bthport's INVALID_PARAMETER */
     }
 
     status = WdfMemoryCreate(WDF_NO_OBJECT_ATTRIBUTES, NonPagedPoolNx, MMF_TAG, len + 1,
