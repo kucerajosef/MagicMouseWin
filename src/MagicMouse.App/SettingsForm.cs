@@ -285,7 +285,7 @@ public sealed class SettingsForm : Form
         "MagicMouseWin diagnostics\r\n" +
         $"Status: {TrayApp.Describe(_service)}\r\n" +
         $"Windows: {System.Runtime.InteropServices.RuntimeInformation.OSDescription} " +
-        $"({System.Runtime.InteropServices.RuntimeInformation.OSArchitecture})\r\n" +
+        $"({System.Runtime.InteropServices.RuntimeInformation.OSArchitecture}), {BootState.Summary}\r\n" +
         _service.Diagnostics() + "\r\n" +
         "Settings:\r\n" + _settings.ToJson() + "\r\n";
 

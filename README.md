@@ -70,6 +70,7 @@ Not listed below? [Report a bug](https://github.com/kucerajosef/MagicMouseWin/is
 | Symptom | What to do |
 |---|---|
 | "MagicMouseWin can't be installed on this PC yet" | Secure Boot is on. Turn it off in the UEFI/BIOS settings and run Setup again. |
+| Tray says *Secure Boot is on, so Windows blocks the preview driver*; the mouse may not work at all | Secure Boot was turned on after installing. Turn it off again in the UEFI/BIOS settings, or uninstall MagicMouseWin to use the Magic Mouse as a normal mouse. |
 | "No paired Magic Mouse (2009) found" | Pair the mouse in *Settings → Bluetooth & devices*, then run Setup again. |
 | Mouse shows "driver error", problem code **52** | Windows rejected the driver's signature. Check that "Test Mode" shows on the desktop. If *Memory integrity* is on (*Windows Security → Device security → Core isolation*), turn it off and restart. |
 | Mouse shows "driver error" after removing another Magic Mouse tool | Its filter was left on the device. Run Setup again: it removes filters whose driver no longer exists. |

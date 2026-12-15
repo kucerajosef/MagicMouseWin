@@ -41,7 +41,7 @@ public sealed class TrayApp : ApplicationContext
         UpdateTooltip();
     }
 
-    private bool _restartHintShown;
+    private bool _restartHintShown, _blockedHintShown;
 
     private void UpdateTooltip()
     {
@@ -54,6 +54,18 @@ public sealed class TrayApp : ApplicationContext
             _icon.ShowBalloonTip(15000, "Restart to finish installing",
                 "Restart Windows to finish installing the MagicMouseWin driver. Until then the Magic Mouse works as a normal mouse, without scrolling.",
                 ToolTipIcon.Info);
+        }
+        else if (_service.State == ServiceState.NoDriver && !RestartPending
+                 && BootState.DriverBlockedReason is { } reason && !_blockedHintShown)
+        {
+            _blockedHintShown = true;
+            _icon.ShowBalloonTip(30000, reason + ": the driver can't start",
+                BootState.SecureBootOn == true
+                    ? "Windows only loads this preview driver in Test Mode, which Secure Boot doesn't allow. " +
+                      "Turn Secure Boot off in the BIOS/UEFI again, or uninstall MagicMouseWin to use the Magic Mouse as a normal mouse."
+                    : "Windows only loads this preview driver in Test Mode. Run MagicMouseWin Setup again to turn it on, " +
+                      "or uninstall MagicMouseWin to use the Magic Mouse as a normal mouse.",
+                ToolTipIcon.Warning);
         }
     }
 
@@ -77,6 +89,8 @@ public sealed class TrayApp : ApplicationContext
     public static string Describe(DeviceService s) => s.State switch
     {
         ServiceState.NoDriver when RestartPending => "restart Windows to finish installing the driver",
+        ServiceState.NoDriver when BootState.DriverBlockedReason is { } reason =>
+            reason + ", so Windows blocks the preview driver (see the README)",
         ServiceState.NoDriver => "driver not installed or no Magic Mouse paired",
         ServiceState.DriverBusy => "driver in use by another program",
         ServiceState.VersionMismatch => "driver and app don't match (" + s.LastError + "): run install.ps1 from the same download",
