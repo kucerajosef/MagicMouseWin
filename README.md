@@ -92,6 +92,28 @@ Not listed below? [Report a bug](https://github.com/kucerajosef/MagicMouseWin/is
 
 **Copy diagnostics** in the settings window (tray icon) copies the app and driver status, your Windows version and your settings, ready to paste into a report. It contains no personal data. **Show details** below it displays the same numbers.
 
+## Support the project
+
+MagicMouseWin is free and open source, and it will stay that way. Contributions on [Ko-fi](https://ko-fi.com/joku157600) are voluntary and go to one goal first: **making installation easy and safe for everyone.**
+
+**Why it costs money:** Windows only loads drivers that Microsoft has signed. Microsoft signs drivers only for developers verified with an **EV code-signing certificate**, which costs a few hundred euros a year. Without it, the preview needs Secure Boot off and Test Mode on.
+
+**What changes once the certificate is funded:**
+
+| Today (preview) | With the signed release |
+|---|---|
+| Secure Boot must be off | Secure Boot stays on |
+| Windows Test Mode, with the "Test Mode" note on the desktop | Normal Windows, no Test Mode |
+| "Windows protected your PC" warning, unknown publisher | Signed installer with a named publisher |
+| Restart and settings changes during setup | Next → Next → Finish |
+
+**Where the money goes, in order:**
+1. The EV code-signing certificate and Microsoft driver signing for MagicMouseWin.
+2. Renewing it each year, so updates stay signed.
+3. If there's more: test hardware, such as a Magic Mouse 2, to add support for newer models.
+
+Progress towards the goal is posted in [Discussions → Announcements](https://github.com/kucerajosef/MagicMouseWin/discussions/categories/announcements). Not able to contribute? Reporting bugs, testing previews and telling others about the project help just as much.
+
 ## Known limitations
 
 * Magic Mouse 1 only (PID `030D`). Magic Mouse 2/3 use a different touch layout and enable command (`F1 02 01`), and aren't decoded yet.

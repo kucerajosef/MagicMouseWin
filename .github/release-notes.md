@@ -1,6 +1,6 @@
 ☕ **[Support MagicMouseWin on Ko-fi](https://ko-fi.com/joku157600)**
 
-If MagicMouseWin makes your mouse more useful on Windows, you can buy me a coffee to help fund development. MagicMouseWin is free to use.
+MagicMouseWin is free and stays free. Contributions fund the **code-signing certificate** Microsoft requires for signing drivers. Once it's funded, installing needs no Secure Boot changes, no Test Mode and no warnings. [Where the money goes](https://github.com/kucerajosef/MagicMouseWin#support-the-project)
 
 ## Install
 
