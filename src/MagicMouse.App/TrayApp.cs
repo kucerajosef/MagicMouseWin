@@ -63,8 +63,9 @@ public sealed class TrayApp : ApplicationContext
                 BootState.SecureBootOn == true
                     ? "Windows only loads this preview driver in Test Mode, which Secure Boot doesn't allow. " +
                       "Turn Secure Boot off in the BIOS/UEFI again, or uninstall MagicMouseWin to use the Magic Mouse as a normal mouse."
-                    : "Windows only loads this preview driver in Test Mode. Run MagicMouseWin Setup again to turn it on, " +
-                      "or uninstall MagicMouseWin to use the Magic Mouse as a normal mouse.",
+                    : "Windows only loads this preview driver in Test Mode, and Windows started without it. " +
+                      "Run MagicMouseWin Setup again (it turns Test Mode back on), or as administrator run " +
+                      "\"bcdedit /set testsigning on\" and restart. If Memory integrity is on, turn it off first.",
                 ToolTipIcon.Warning);
         }
     }
