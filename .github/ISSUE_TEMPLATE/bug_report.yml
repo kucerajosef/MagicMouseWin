@@ -1,0 +1,89 @@
+name: Bug report
+description: Something doesn't work, or works wrongly (installer, driver, scrolling, gestures, settings).
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please check [If something goes wrong](https://github.com/kucerajosef/MagicMouseWin#if-something-goes-wrong) first: many setup problems have a known fix.
+        **Questions** ("how do I…", "does it work with…") are best asked in [Discussions → Q&A](https://github.com/kucerajosef/MagicMouseWin/discussions/categories/q-a).
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: |
+        1. Clicked a link with the mouse
+        2. Expected: the link opens
+        3. Instead: the page also scrolled a bit
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mouse
+    attributes:
+      label: Mouse model
+      description: The model number is printed under the mouse.
+      options:
+        - Magic Mouse, A1296 (two AA batteries), the supported model
+        - Magic Mouse 2 (Lightning, A1657), not supported yet
+        - Magic Mouse with USB-C, not supported yet
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: MagicMouseWin version
+      description: Shown in Settings → Apps → Installed apps, or in the first line of "Copy diagnostics".
+      placeholder: "0.5.5"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: stage
+    attributes:
+      label: When does it happen?
+      options:
+        - While installing (Setup)
+        - After the restart, the driver doesn't start
+        - Using the mouse (scrolling, gestures, clicks)
+        - In the settings window or tray
+        - While uninstalling
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        Click the tray icon → **Copy diagnostics**, then paste here. It contains the app and driver status, your Windows version and your settings. No personal data.
+        If the app doesn't start, write "app doesn't start" instead.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Install log (for installation problems)
+      description: Drag the file `C:\ProgramData\MagicMouseWin\install.log` here, or paste its content.
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots or a short video help a lot, e.g. for gestures. Other mouse tools you use or used (Boot Camp drivers, other Magic Mouse utilities) are useful to know too.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I read [If something goes wrong](https://github.com/kucerajosef/MagicMouseWin#if-something-goes-wrong).
+          required: true

@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest a new gesture, setting or improvement.
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! Rough ideas you'd like to talk through first are welcome in [Discussions → Ideas](https://github.com/kucerajosef/MagicMouseWin/discussions/categories/ideas).
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe what you're trying to achieve, not only the solution. "I want to close a browser tab without the keyboard" is more useful than "add a 3-finger swipe".
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: How could it work?
+      description: Your idea for the gesture or setting. How does it work on a Mac or in other tools, if you know?
+
+  - type: dropdown
+    id: mouse
+    attributes:
+      label: Mouse model
+      options:
+        - Magic Mouse, A1296 (two AA batteries)
+        - Magic Mouse 2 (Lightning, A1657)
+        - Magic Mouse with USB-C
+        - Not sure

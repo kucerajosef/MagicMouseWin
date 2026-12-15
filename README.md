@@ -65,7 +65,7 @@ If you use Apple's Boot Camp mouse driver or another Magic Mouse utility, uninst
 
 ## If something goes wrong
 
-The installer's log is in `C:\ProgramData\MagicMouseWin\install.log`. Please attach it when you [open an issue](https://github.com/kucerajosef/MagicMouseWin/issues).
+Not listed below? [Report a bug](https://github.com/kucerajosef/MagicMouseWin/issues/new?template=bug_report.yml) and include **Copy diagnostics** (tray icon → settings) and, for installation problems, the installer's log `C:\ProgramData\MagicMouseWin\install.log`.
 
 | Symptom | What to do |
 |---|---|
@@ -76,9 +76,19 @@ The installer's log is in `C:\ProgramData\MagicMouseWin\install.log`. Please att
 | Tray says *driver not installed* | Turn the mouse off and on. If that doesn't help, check the log above; `sc query MagicMouseFilter` shows whether the driver runs. |
 | Tray says *driver and app don't match* | An older driver is still loaded. Turn the mouse off and on, or restart. |
 | *could not enable multi-touch* | Turn the mouse off and on so the driver sees the connection being set up. |
-| *connected, waiting for touch data* | The enable command was sent but nothing arrived. Please open an issue. |
+| *connected, waiting for touch data* | The enable command was sent but nothing arrived. Please [report a bug](https://github.com/kucerajosef/MagicMouseWin/issues/new?template=bug_report.yml). |
 | Another window scrolls when you move the mouse | Windows scrolls the window under the cursor (*Settings → Bluetooth & devices → Mouse → Scroll inactive windows*). Tick **No scrolling while the mouse moves**, or untick **Momentum**. |
 | Blue screen / boot loop | Bluetooth (and so the driver) doesn't load in **Safe Mode**. Boot into Safe Mode and run `sc config MagicMouseFilter start= disabled` as administrator, restart normally, then uninstall. |
+
+## Get help
+
+| I want to… | Where |
+|---|---|
+| Ask a question ("how do I…", "does it work with…") | [Discussions → Q&A](https://github.com/kucerajosef/MagicMouseWin/discussions/categories/q-a) |
+| Report something that doesn't work | [Bug report](https://github.com/kucerajosef/MagicMouseWin/issues/new?template=bug_report.yml): the form asks for the diagnostics it needs |
+| Suggest a gesture, setting or improvement | [Feature request](https://github.com/kucerajosef/MagicMouseWin/issues/new?template=feature_request.yml) or [Discussions → Ideas](https://github.com/kucerajosef/MagicMouseWin/discussions/categories/ideas) |
+
+**Copy diagnostics** in the settings window (tray icon) copies the app and driver status, your Windows version and your settings, ready to paste into a report. It contains no personal data. **Show details** below it displays the same numbers.
 
 ## Known limitations
 

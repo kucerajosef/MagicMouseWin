@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question
+    url: https://github.com/kucerajosef/MagicMouseWin/discussions/categories/q-a
+    about: "How do I…? Does it work with…? Ask the community in Discussions."
+  - name: Troubleshooting
+    url: https://github.com/kucerajosef/MagicMouseWin#if-something-goes-wrong
+    about: Known problems and their fixes (Secure Boot, Test Mode, driver errors).
+  - name: Gesture guide
+    url: https://kucerajosef.github.io/MagicMouseWin/
+    about: What each gesture and setting does.
