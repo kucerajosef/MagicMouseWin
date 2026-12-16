@@ -13,7 +13,34 @@ public static unsafe class HidInfo
     // Bluetooth HID paths look like
     // \\?\hid#{00001124-0000-1000-8000-00805f9b34fb}_vid&000205ac_pid&030d&col02#...
     // Vendor id is 0002+05AC (USB-IF) or 0001+004C (Bluetooth SIG), depending on the mouse.
-    private static readonly string[] Patterns = { "_vid&0001004c_pid&030d", "_vid&000205ac_pid&030d", "vid_05ac&pid_030d" };
+    // Product ids: 030D Magic Mouse (2009), 0269 Magic Mouse 2 (2015), 0323 Magic Mouse (USB-C, 2024).
+    private static readonly string[] Mm1Ids = { "030d" };
+    private static readonly string[] Mm2Ids = { "0269", "0323" };
+    private static readonly string[] Patterns = Mm1Ids.Concat(Mm2Ids)
+        .SelectMany(pid => new[] { $"_vid&0001004c_pid&{pid}", $"_vid&000205ac_pid&{pid}", $"vid_05ac&pid_{pid}" }).ToArray();
+
+    /// <summary>
+    /// Which model is connected, judged by the HID devices Windows has for it.
+    /// Unknown if none or both kinds are present.
+    /// </summary>
+    public static MouseModel Model()
+    {
+        bool mm1 = false, mm2 = false;
+        try
+        {
+            foreach (var path in FindPaths())
+            {
+                var p = path.ToLowerInvariant();
+                if (Mm1Ids.Any(id => p.Contains("pid&" + id) || p.Contains("pid_" + id))) mm1 = true;
+                if (Mm2Ids.Any(id => p.Contains("pid&" + id) || p.Contains("pid_" + id))) mm2 = true;
+            }
+        }
+        catch (Exception)
+        {
+            return MouseModel.Unknown;
+        }
+        return mm1 == mm2 ? MouseModel.Unknown : mm1 ? MouseModel.MagicMouse1 : MouseModel.MagicMouse2;
+    }
 
     /// <summary>Apple battery feature report used by its Bluetooth mice and keyboards.</summary>
     private const byte BatteryReportId = 0x47;

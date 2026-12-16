@@ -18,9 +18,13 @@
  *      multi-touch mode the mouse stops sending 0x10, and Windows would drop
  *      0x29 because the mouse's HID descriptor doesn't declare it. HidBth's
  *      receive buffers are also too small for 0x29, so inbound transfers get
- *      a large buffer of ours, and HidBth gets back the short 0x10 report;
+ *      a large buffer of ours, and HidBth gets back the short 0x10 report.
+ *      Magic Mouse 2 keeps report id 0x12 in multi-touch mode, but the report
+ *      grows from 8 bytes to 14 + 8 per finger; it is cut back to the plain
+ *      8-byte form;
  *   4. on request, send a SET_REPORT(Feature) on the control channel. That is
- *      how multi-touch reporting is switched on (0xD7 0x01 on MM1).
+ *      how multi-touch reporting is switched on (0xD7 0x01 on MM1, 0xF1 0x02
+ *      0x01 on MM2).
  *
  * The decoding mirrors the Linux driver drivers/hid/hid-magicmouse.c.
  */
@@ -58,6 +62,11 @@
  * the Bluetooth stack this buffer instead and copy the rewritten report back. */
 #define ACL_SWAP_SIZE 1024
 #define MM2_REPORT_ID       0x12
+/* MM2 report 0x12: plain form = id, buttons, X int16, Y int16, 2 more bytes
+ * (8 bytes, 9 with the 0xA1 header). Multi-touch form = 14-byte header with
+ * the same first 6 bytes, then 8 bytes per finger. */
+#define MM2_PLAIN_REPORT_LEN_DEFAULT 9
+#define MM2_TOUCH_HEADER_LEN 14
 
 #define RING_SIZE 64
 
@@ -108,6 +117,7 @@ typedef struct _MMF_GLOBALS {
     WDFDEVICE ActiveFilter;
     ULONG Flags;
     ULONG StdReportLen;        /* length of the mouse's own 0x10 reports, incl. 0xA1 header; 0 = unknown */
+    ULONG Mm2ReportLen;        /* same for plain MM2 0x12 reports; 0 = unknown */
     ULONG Generation;
     ULONG ReportsSeen;
     ULONG Dropped;
@@ -436,6 +446,7 @@ FilterProcessInbound(_In_ PFILTER_CONTEXT ctx, _Inout_updates_bytes_(capacity) P
                      _In_ ULONG len, _In_ ULONG capacity)
 {
     ULONG stdLen;
+    ULONG mm2Len;
     ULONG flags;
     UCHAR id;
 
@@ -452,7 +463,11 @@ FilterProcessInbound(_In_ PFILTER_CONTEXT ctx, _Inout_updates_bytes_(capacity) P
     if (id == MM1_STD_REPORT_ID && len >= 7 && len <= 16) {
         g.StdReportLen = len;   /* learn the real length before multi-touch is enabled */
     }
+    if (id == MM2_REPORT_ID && len >= 1 + 6 && len < 1 + MM2_TOUCH_HEADER_LEN) {
+        g.Mm2ReportLen = len;   /* plain 0x12, before multi-touch is enabled */
+    }
     stdLen = g.StdReportLen != 0 ? g.StdReportLen : MM1_STD_REPORT_LEN_DEFAULT;
+    mm2Len = g.Mm2ReportLen != 0 ? g.Mm2ReportLen : MM2_PLAIN_REPORT_LEN_DEFAULT;
     if (g.ActiveFilter == NULL) {
         g.ActiveFilter = ctx->Device;
     }
@@ -486,6 +501,29 @@ FilterProcessInbound(_In_ PFILTER_CONTEXT ctx, _Inout_updates_bytes_(capacity) P
         }
         InterlockedIncrement((volatile LONG *)&g.Rewritten);
         return stdLen;
+    }
+
+    if (id == MM2_REPORT_ID && len >= 1 + 6) {
+        /* data[0]=0x12, data[1] buttons (bit0 left, bit1 right),
+         * data[2..3] dx int16, data[4..5] dy int16. Same in both forms. */
+        BOOLEAN touch = len >= 1 + MM2_TOUCH_HEADER_LEN;
+        if (flags & MMF_FLAG_SUPPRESS_BUTTONS) {
+            buf[2] &= (UCHAR)~0x03;
+        }
+        if (!touch) {
+            return 0;   /* plain report: Windows understands it */
+        }
+        if (!(flags & MMF_FLAG_TRANSLATE)) {
+            RtlZeroMemory(buf + 3, 4);   /* the app moves the cursor */
+        }
+        if (mm2Len > capacity) {
+            mm2Len = 1 + 6;
+        }
+        if (mm2Len > 1 + 6) {
+            RtlZeroMemory(buf + 7, mm2Len - 7);
+        }
+        InterlockedIncrement((volatile LONG *)&g.Rewritten);
+        return mm2Len;
     }
 
     if (id == MM1_STD_REPORT_ID && (flags & MMF_FLAG_SUPPRESS_BUTTONS) && len >= 3) {
@@ -970,6 +1008,7 @@ ControlEvtIoDeviceControl(_In_ WDFQUEUE Queue,
             out->LastInboundStatus = g.LastInboundStatus;
             out->Rewritten = g.Rewritten;
             out->StdReportLen = g.StdReportLen != 0 ? g.StdReportLen : MM1_STD_REPORT_LEN_DEFAULT;
+            out->Mm2ReportLen = g.Mm2ReportLen;
             WdfSpinLockRelease(g.Lock);
             info = sizeof(MMF_INFO);
         }

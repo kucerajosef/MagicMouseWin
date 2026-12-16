@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Installs the MagicMouseFilter driver and attaches it to every paired Magic Mouse (2009).
+  Installs the MagicMouseFilter driver and attaches it to every paired Magic Mouse (2009, Magic Mouse 2 and USB-C model).
 .PARAMETER DriverPath
   Path to MagicMouseFilter.sys (default: next to this script, or ..\driver\...\x64\Release).
 #>
@@ -104,7 +104,7 @@ if (-not $existing) {
 $changed = [MmfSetupApi]::Update($DevicePattern, $ServiceName, $true)
 $all = Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -match $DevicePattern }
 if (-not $all) {
-    throw 'No paired Magic Mouse (2009) found. Pair it in Windows Bluetooth settings, then install again.'
+    throw 'No paired Magic Mouse found. Pair it in Windows Bluetooth settings, then install again.'
 }
 Write-Host "Filter attached to: $($all.InstanceId -join ', ')"
 

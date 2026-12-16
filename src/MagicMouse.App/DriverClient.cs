@@ -5,7 +5,7 @@ namespace MagicMouse.App;
 
 /// <summary>Mirror of MMF_INFO in driver/MagicMouseFilter/Public.h.</summary>
 public readonly record struct DriverInfo(uint Version, uint Channels, uint Generation, uint Flags, uint ReportsSeen, uint Dropped,
-    uint InboundCapacity, uint InboundErrors, uint LastInboundStatus, uint Rewritten, uint StdReportLen)
+    uint InboundCapacity, uint InboundErrors, uint LastInboundStatus, uint Rewritten, uint StdReportLen, uint Mm2ReportLen)
 {
     public const uint ControlChannel = 0x1, InterruptChannel = 0x2;   // MMF_CHANNEL_*
     public bool HasControl => (Channels & ControlChannel) != 0;
@@ -22,7 +22,7 @@ public sealed unsafe class DriverClient : IDisposable
 {
     public const string DevicePath = @"\\.\MagicMouseFilter";
     public const int MaxReport = 128;                  // MMF_MAX_REPORT
-    public const uint ExpectedVersion = 4;
+    public const uint ExpectedVersion = 5;
 
     public const uint FlagTranslate = 0x1;             // MMF_FLAG_TRANSLATE
     public const uint FlagSuppressButtons = 0x2;       // MMF_FLAG_SUPPRESS_BUTTONS
@@ -55,11 +55,11 @@ public sealed unsafe class DriverClient : IDisposable
 
     public DriverInfo GetInfo()
     {
-        const int n = 11;
+        const int n = 12;
         uint* info = stackalloc uint[n];
         new Span<uint>(info, n).Clear();
         Control(IoctlGetInfo, null, 0, info, n * sizeof(uint));   // an older driver fills only the first 6
-        return new DriverInfo(info[0], info[1], info[2], info[3], info[4], info[5], info[6], info[7], info[8], info[9], info[10]);
+        return new DriverInfo(info[0], info[1], info[2], info[3], info[4], info[5], info[6], info[7], info[8], info[9], info[10], info[11]);
     }
 
     public void SetFlags(uint flags) => Control(IoctlSetFlags, &flags, sizeof(uint), null, 0);

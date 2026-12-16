@@ -53,6 +53,48 @@ public class ParserTests
         Assert.Null(ReportParser.Parse(ReadOnlySpan<byte>.Empty));
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(-700, 1200)]
+    [InlineData(32767, -32768)]
+    public void Mm2_decodes_motion_and_buttons(int dx, int dy)
+    {
+        var r = Mm1.Parse(Mm2.Report(dx, dy, left: true));
+        Assert.Equal(dx, r.Dx);
+        Assert.Equal(dy, r.Dy);
+        Assert.True(r.Left);
+        Assert.False(r.Right);
+        Assert.True(r.HasTouchData);
+        Assert.Empty(r.Touches);
+    }
+
+    [Fact]
+    public void Mm2_decodes_touches()
+    {
+        var r = Mm1.Parse(Mm2.Report(1, 2, false, true,
+            new Mm1.Finger(2, -500, 900, 0x40, 60), new Mm1.Finger(7, 1000, -1500, 0x30)));
+        Assert.True(r.Right);
+        Assert.Equal(2, r.Touches.Count);
+        Assert.Equal((2, -500, 900, 60), (r.Touches[0].Id, r.Touches[0].X, r.Touches[0].Y, r.Touches[0].Major));
+        Assert.Equal((7, 1000, -1500), (r.Touches[1].Id, r.Touches[1].X, r.Touches[1].Y));
+        Assert.Equal(TouchState.Start, r.Touches[1].State);
+    }
+
+    [Fact]
+    public void Mm2_plain_report_has_no_touch_data()
+    {
+        var r = Mm1.Parse(Mm2.Plain(-3, 4, left: true));
+        Assert.Equal((-3, 4, true), (r.Dx, r.Dy, r.Left));
+        Assert.False(r.HasTouchData);
+    }
+
+    [Fact]
+    public void Mm2_rejects_bad_lengths()
+    {
+        Assert.Null(ReportParser.Parse(new byte[10] { 0x12, 0, 0, 0, 0, 0, 0, 0, 0, 0 }));
+        Assert.Null(ReportParser.Parse(new byte[17] { 0x12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }));
+    }
+
     [Fact]
     public void Decodes_standard_report()
     {

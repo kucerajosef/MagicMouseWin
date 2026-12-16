@@ -3,11 +3,12 @@
 
 $script:ServiceName = 'MagicMouseFilter'
 
-# Bluetooth HID service UUID + Apple vendor id. PID 030D = Magic Mouse (2009).
+# Bluetooth HID service UUID + Apple vendor id. PID 030D = Magic Mouse (2009),
+# 0269 = Magic Mouse 2 (2015, Lightning), 0323 = Magic Mouse (2024, USB-C).
 # The vendor id is prefixed by its source: 0002 = USB-IF (Apple = 05AC),
 # 0001 = Bluetooth SIG (Apple = 004C). Mice may report either, so accept both.
-# Magic Mouse 2 (PID 0269) is not supported yet (different touch format).
-$script:DevicePattern = 'BTHENUM\\\{00001124-0000-1000-8000-00805F9B34FB\}_VID&(000205AC|0001004C)_PID&030D'
+# Only Bluetooth: a Magic Mouse used over its charging cable isn't filtered.
+$script:DevicePattern = 'BTHENUM\\\{00001124-0000-1000-8000-00805F9B34FB\}_VID&(000205AC|0001004C)_PID&(030D|0269|0323)'
 
 Add-Type -TypeDefinition @'
 using System;

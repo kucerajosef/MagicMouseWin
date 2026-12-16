@@ -6,6 +6,9 @@ namespace MagicMouse.App;
 
 public enum ServiceState { NoDriver, DriverBusy, VersionMismatch, Disconnected, Enabling, Active, EnableFailed, NoTouchData }
 
+/// <summary>MagicMouse2 also covers the USB-C model: same protocol.</summary>
+public enum MouseModel { Unknown, MagicMouse1, MagicMouse2 }
+
 /// <summary>
 /// Keeps the driver connection alive: reads reports into the gesture engine,
 /// turns multi-touch on after every reconnect, and pushes the right flags.
@@ -17,7 +20,10 @@ public sealed class DeviceService : IDisposable
     public string? LastError { get; private set; }
     public DriverInfo Info { get; private set; }
     public double LastReportMs { get; private set; } = double.NegativeInfinity;
-    /// <summary>All reports read from the driver / those carrying finger data (0x29).</summary>
+    /// <summary>Model of the connected mouse, from the reports it sends (or a guess before the first one).</summary>
+    public MouseModel Model => _model;
+    private volatile MouseModel _model;
+    /// <summary>All reports read from the driver / those carrying finger data (0x29 / 0x12).</summary>
     public long Reports => Interlocked.Read(ref _reports);
     public long TouchReports => Interlocked.Read(ref _touchReports);
     public int EnableAttempts { get; private set; }
@@ -30,13 +36,13 @@ public sealed class DeviceService : IDisposable
     public string Diagnostics()
     {
         var i = Info;
-        return $"App {typeof(DeviceService).Assembly.GetName().Version} | state {State}" +
+        return $"App {typeof(DeviceService).Assembly.GetName().Version} | state {State} | model {Model}" +
                (LastError is null ? "" : $" ({LastError})") + "\r\n" +
                $"Driver v{i.Version}, control channel {(i.HasControl ? "yes" : "no")}, interrupt channel {(i.HasInterrupt ? "yes" : "no")}, generation {i.Generation}, " +
                $"flags 0x{i.Flags:X}, driver reports {i.ReportsSeen}, dropped {i.Dropped}\r\n" +
                $"Receive buffer {i.InboundCapacity}, receive errors {i.InboundErrors}" +
                (i.InboundErrors > 0 ? $" (last 0x{i.LastInboundStatus:X8})" : "") +
-               $", rewritten {i.Rewritten}, 0x10 length {i.StdReportLen}\r\n" +
+               $", rewritten {i.Rewritten}, 0x10 length {i.StdReportLen}, 0x12 length {i.Mm2ReportLen}\r\n" +
                $"App reports {Reports}, touch reports {TouchReports}, enable attempts {EnableAttempts}, cursor by {(_settings.AppMovesCursor ? "app" : "driver")}\r\n" +
                $"HID: {HidLayout ??= HidInfo.Layout()}\r\n" +
                $"Input: moves {_injector.Moves} (travel {_injector.MoveTravel}), sent {_injector.Sent}, failed {_injector.Failed}" +
@@ -148,13 +154,14 @@ public sealed class DeviceService : IDisposable
                 else if (info.Generation != enabledGeneration || _forceEnable)
                 {
                     if (_forceEnable) { _forceEnable = false; verifyRetries = 0; }
+                    if (info.Generation != enabledGeneration) _model = MouseModel.Unknown; // maybe another mouse
                     // Fresh connection: switch multi-touch on (it resets every time).
                     SetState(ServiceState.Enabling);
                     Sleep(300);
                     try
                     {
                         EnableAttempts++;
-                        _client.SetFeature(ReportParser.Mm1EnableMultitouch);
+                        _client.SetFeature(EnableCommand());
                         enabledGeneration = info.Generation;
                         enableAttempts = 0;
                         enabledAt = NowMs;
@@ -208,6 +215,19 @@ public sealed class DeviceService : IDisposable
         DropClient();
     }
 
+    /// <summary>
+    /// Multi-touch switch for the connected model. Before the mouse has sent
+    /// anything, guess from Windows' device list, else alternate: the check for
+    /// finger data re-sends it, and by then the reports have told us the model.
+    /// </summary>
+    private byte[] EnableCommand()
+    {
+        var model = _model;
+        if (model == MouseModel.Unknown) model = HidInfo.Model();
+        if (model == MouseModel.Unknown) model = EnableAttempts % 2 == 1 ? MouseModel.MagicMouse1 : MouseModel.MagicMouse2;
+        return model == MouseModel.MagicMouse2 ? ReportParser.Mm2EnableMultitouch : ReportParser.Mm1EnableMultitouch;
+    }
+
     private void ReaderLoop(object? state)
     {
         var client = (DriverClient)state!;
@@ -228,6 +248,11 @@ public sealed class DeviceService : IDisposable
                 continue;
             }
 
+            if (n > 0)
+            {
+                if (buf[0] == ReportParser.Mm2ReportId) _model = MouseModel.MagicMouse2;
+                else if (buf[0] is ReportParser.StandardReportId or ReportParser.Mm1TouchReportId) _model = MouseModel.MagicMouse1;
+            }
             var report = ReportParser.Parse(buf.AsSpan(0, n));
             if (report is null)
             {

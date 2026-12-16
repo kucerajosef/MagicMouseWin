@@ -32,7 +32,7 @@ Free, open-source Windows 10 and 11 driver and tray app for the **original Apple
 | Tap to click: 1/2/3 fingers → primary / secondary / middle | ✅ |
 | Live touch visualiser | ✅ |
 | Battery level | ⚠️ best effort |
-| Magic Mouse 2 / 3 | ❌ not yet (different touch format) |
+| Magic Mouse 2 (Lightning) and USB-C model, over Bluetooth | 🧪 experimental, being tested |
 
 
 ---
@@ -72,7 +72,7 @@ Not listed below? [Report a bug](https://github.com/kucerajosef/MagicMouseWin/is
 | "MagicMouseWin can't be installed on this PC yet" | Secure Boot is on. Turn it off in the UEFI/BIOS settings and run Setup again. |
 | Tray says *Secure Boot is on, so Windows blocks the preview driver*; the mouse may not work at all | Secure Boot was turned on after installing. Turn it off again in the UEFI/BIOS settings, or uninstall MagicMouseWin to use the Magic Mouse as a normal mouse. |
 | Tray says *Test Mode is off*, or problem code 52 although `bcdedit` shows `testsigning Yes` | Windows started without Test Mode, e.g. after Secure Boot was turned on and off again. Turn *Memory integrity* off if it's on, then run `bcdedit /set testsigning on` as administrator (or run Setup again) and restart. "Test Mode" must show on the desktop. |
-| "No paired Magic Mouse (2009) found" | Pair the mouse in *Settings → Bluetooth & devices*, then run Setup again. |
+| "No paired Magic Mouse found" | Pair the mouse in *Settings → Bluetooth & devices*, then run Setup again. |
 | Mouse shows "driver error", problem code **52** | Windows rejected the driver's signature. Check that "Test Mode" shows on the desktop. If *Memory integrity* is on (*Windows Security → Device security → Core isolation*), turn it off and restart. |
 | Mouse shows "driver error" after removing another Magic Mouse tool | Its filter was left on the device. Run Setup again: it removes filters whose driver no longer exists. |
 | Tray says *driver not installed* | Turn the mouse off and on. If that doesn't help, check the log above; `sc query MagicMouseFilter` shows whether the driver runs. |
@@ -116,7 +116,7 @@ Progress towards the goal is posted in [Discussions → Announcements](https://g
 
 ## Known limitations
 
-* Magic Mouse 1 only (PID `030D`). Magic Mouse 2/3 use a different touch layout and enable command (`F1 02 01`), and aren't decoded yet.
+* Magic Mouse 2 (PID `0269`) and the USB-C model (PID `0323`) are experimental: they use report `0x12` and the enable command `F1 02 01`. Only over Bluetooth; while charging by cable, the mouse works without gestures. The USB-C model hasn't been tested on real hardware yet.
 * Gestures need the tray app running. Without it you have a normal two-button mouse; after exiting the app, switch the mouse off and on.
 * Left-handed mode and pointer speed come from Windows' own mouse settings.
 * "Ignore input when lifted" from some commercial tools isn't implemented.

@@ -28,11 +28,16 @@ public static class ReportParser
 {
     public const byte StandardReportId = 0x10;
     public const byte Mm1TouchReportId = 0x29;
+    /// <summary>Magic Mouse 2: plain (8 bytes) and multi-touch (14 + 8 per finger) reports.</summary>
+    public const byte Mm2ReportId = 0x12;
 
     public const int MinX = -1100, MaxX = 1258, MinY = -1589, MaxY = 2047;
 
     /// <summary>Feature report that turns on multi-touch reporting (Magic Mouse 1).</summary>
     public static readonly byte[] Mm1EnableMultitouch = { 0xD7, 0x01 };
+
+    /// <summary>Feature report that turns on multi-touch reporting (Magic Mouse 2 and the USB-C model).</summary>
+    public static readonly byte[] Mm2EnableMultitouch = { 0xF1, 0x02, 0x01 };
 
     /// <summary>
     /// Parse one input report, starting at the report id (the HIDP 0xA1 header
@@ -55,6 +60,21 @@ public static class ReportParser
                 for (int i = 0; i < n; i++)
                     touches[i] = ParseMm1Touch(d.Slice(6 + i * 8, 8));
                 return new MouseReport(dx, dy, (d[3] & 1) != 0, (d[3] & 2) != 0, touches, true);
+            }
+            case Mm2ReportId:
+            {
+                // id, buttons, X int16 LE, Y int16 LE, 2 bytes: 8 bytes plain.
+                // Multi-touch: 14-byte header (same first 6 bytes), then N * 8 bytes of
+                // touch data in the same layout as Magic Mouse 1.
+                bool plain = d.Length == 8;
+                if (!plain && (d.Length < 14 || (d.Length - 14) % 8 != 0)) return null;
+                int dx = (short)(d[2] | (d[3] << 8));
+                int dy = (short)(d[4] | (d[5] << 8));
+                int n = plain ? 0 : (d.Length - 14) / 8;
+                var touches = new Touch[n];
+                for (int i = 0; i < n; i++)
+                    touches[i] = ParseMm1Touch(d.Slice(14 + i * 8, 8));
+                return new MouseReport(dx, dy, (d[1] & 1) != 0, (d[1] & 2) != 0, touches, !plain);
             }
             case StandardReportId:
             {

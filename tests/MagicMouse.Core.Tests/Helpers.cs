@@ -34,6 +34,25 @@ public static class Mm1
     public static MouseReport Parse(byte[] raw) => ReportParser.Parse(raw)!;
 }
 
+/// <summary>Builds raw Magic Mouse 2 reports (0x12): same touch layout, 14-byte header.</summary>
+public static class Mm2
+{
+    public static byte[] Report(int dx = 0, int dy = 0, bool left = false, bool right = false, params Mm1.Finger[] fingers)
+    {
+        var mm1 = Mm1.Report(0, 0, false, false, fingers);
+        var r = new byte[14 + 8 * fingers.Length];
+        r[0] = 0x12;
+        r[1] = (byte)((left ? 1 : 0) | (right ? 2 : 0));
+        r[2] = (byte)dx; r[3] = (byte)(dx >> 8);
+        r[4] = (byte)dy; r[5] = (byte)(dy >> 8);
+        mm1.AsSpan(6).CopyTo(r.AsSpan(14));
+        return r;
+    }
+
+    public static byte[] Plain(int dx, int dy, bool left = false) =>
+        new byte[] { 0x12, (byte)(left ? 1 : 0), (byte)dx, (byte)(dx >> 8), (byte)dy, (byte)(dy >> 8), 0, 0 };
+}
+
 public sealed class Recorder : IInputSink
 {
     public readonly List<string> Events = new();
