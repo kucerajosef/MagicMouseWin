@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MagicMouseWin – Apple Magic Mouse 1 scrolling on Windows 10 &amp; 11</title>
-<meta name="description" content="Free, open-source Windows driver for the original Apple Magic Mouse A1296. Add smooth scrolling, browser gestures and desktop switching. Check preview requirements first.">
+<meta name="description" content="Free, open-source Windows driver for the Apple Magic Mouse A1296 and Magic Mouse 2 (A1657). Add smooth scrolling, browser gestures and desktop switching. Check preview requirements first.">
 <link rel="canonical" href="https://kucerajosef.github.io/MagicMouseWin/">
 <meta property="og:title" content="MagicMouseWin · Magic Mouse 1 on Windows">
 <meta property="og:description" content="Scroll, navigate and switch desktops with the original AA-powered Magic Mouse on Windows 10 and 11.">
@@ -25,8 +25,8 @@
 <div class="intro">
 <p class="eyebrow"><span class="win" aria-hidden="true"></span> Windows 10 &amp; 11 · x64</p>
 <h1>Magic Mouse.<br><span>On Windows.</span></h1>
-<p class="lead">Scroll smoothly, browse with a swipe and switch desktops on the original Apple Magic Mouse.</p>
-<p class="model"><strong>A1296 only</strong> · Two AA batteries · Bluetooth</p>
+<p class="lead">Scroll smoothly, browse with a swipe and switch desktops on the Apple Magic Mouse and Magic Mouse 2.</p>
+<p class="model"><strong>A1296 &amp; A1657</strong> · Magic Mouse and Magic Mouse 2 · Bluetooth</p>
 <div class="actions"><a class="btn" href="#install">Get the preview <span aria-hidden="true">↓</span></a><a class="link" href="#tour"><span aria-hidden="true">▶</span> Watch demo · 20s</a></div>
 <p class="note">Requires Windows Test Mode and Secure Boot off.<br>These settings reduce system protection.</p>
 </div>
@@ -64,7 +64,7 @@
 </div></div></section>
 <section class="band" id="install"><div class="wrap split">
 <div><p class="eyebrow">Installation</p><h2>Check your setup.</h2>
-<p>Look underneath the mouse for <strong>model A1296</strong>. Lightning and USB-C models are unsupported.</p>
+<p>Look underneath the mouse for <strong>model A1296</strong> (AA batteries) or <strong>A1657</strong> (Lightning). The USB-C model should also work but is untested.</p>
 <p>The driver isn’t Microsoft-signed and the installer is unsigned. This preview requires <strong>Secure Boot off</strong> and <strong>Windows Test Mode</strong>, which allows other test-signed drivers to load. If you need those protections, wait for a signed release.</p>
 <a class="link" href="https://github.com/kucerajosef/MagicMouseWin#install">Read the full installation guide ↗</a></div>
 <div class="download">
@@ -78,7 +78,7 @@
 <div>
 <details open><summary>My mouse clicks but won’t scroll. Why?</summary><p>Check that the tray icon says “Magic Mouse: active”. Gestures require the app to stay running. Try turning the mouse off and on, then check <a href="https://github.com/kucerajosef/MagicMouseWin#if-something-goes-wrong">driver troubleshooting</a>.</p></details>
 <details><summary>Can I adjust scrolling and taps?</summary><p>Click the tray icon to change speed, momentum and direction. You can also assign one-, two- and three-finger taps and see contact points with Live touches.</p></details>
-<details><summary>Does it work with Magic Mouse 2?</summary><p>Only the 2009 A1296 with replaceable batteries is supported. Rechargeable Lightning and USB-C models use a different touch format.</p></details>
+<details><summary>Does it work with Magic Mouse 2?</summary><p>Yes, from version 0.6.0, over Bluetooth. While it charges by cable it works as a plain mouse. The 2024 USB-C model uses the same protocol and should work, but nobody has tested it yet: please report how it goes.</p></details>
 <details><summary>How do I uninstall it?</summary><p>In Windows Settings, find MagicMouseWin under Apps and select Uninstall. If Setup enabled Test Mode, the uninstaller offers to turn it off. Restart to apply the change.</p></details>
 <details><summary>Is MagicMouseWin free?</summary><p>Yes. The app and driver are <a href="https://github.com/kucerajosef/MagicMouseWin/blob/main/LICENSE">MIT licensed</a>. Support is optional.</p></details>
 </div></section>

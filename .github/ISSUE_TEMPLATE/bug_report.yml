@@ -27,9 +27,9 @@ body:
       label: Mouse model
       description: The model number is printed under the mouse.
       options:
-        - Magic Mouse, A1296 (two AA batteries), the supported model
-        - Magic Mouse 2 (Lightning, A1657), not supported yet
-        - Magic Mouse with USB-C, not supported yet
+        - Magic Mouse, A1296 (two AA batteries)
+        - Magic Mouse 2 (Lightning, A1657)
+        - Magic Mouse with USB-C (untested)
         - Not sure
     validations:
       required: true

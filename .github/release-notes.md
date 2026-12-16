@@ -4,7 +4,7 @@ MagicMouseWin is free and stays free. Contributions fund the **code-signing cert
 
 ## Install
 
-1. Pair your **Magic Mouse (2009, model A1296, 2×AA)** in Windows Settings → Bluetooth & devices.
+1. Pair your **Magic Mouse (2009, A1296)** or **Magic Mouse 2 (A1657)** in Windows Settings → Bluetooth & devices. The USB-C model should work too, but is untested.
 2. Download **MagicMouseWin-Setup-{{VERSION}}.exe** below and run it.
 3. Windows shows **"Windows protected your PC"**: click **More info → Run anyway**. The installer isn't code-signed yet.
 4. If Windows isn't in Test Mode yet, Setup explains why it's needed and asks you to agree. Restart when asked: the driver finishes installing after the restart.

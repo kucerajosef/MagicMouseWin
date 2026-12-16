@@ -2,7 +2,7 @@
 
 # MagicMouseWin
 
-Free, open-source Windows 10 and 11 driver and tray app for the **original Apple Magic Mouse (A1296, two AA batteries)**. Add smooth scrolling, browser gestures and virtual desktop switching. Rechargeable Lightning and USB-C models are unsupported.
+Free, open-source Windows 10 and 11 driver and tray app for the **Apple Magic Mouse (A1296, two AA batteries)** and **Magic Mouse 2 (A1657, Lightning)**. Add smooth scrolling, browser gestures and virtual desktop switching. The USB-C model should work too but is untested.
 
 [![Release including previews](https://img.shields.io/github/v/release/kucerajosef/MagicMouseWin?include_prereleases&label=release&color=205cdd)](https://github.com/kucerajosef/MagicMouseWin/releases)
 [![Windows build](https://github.com/kucerajosef/MagicMouseWin/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/kucerajosef/MagicMouseWin/actions/workflows/build.yml)
@@ -11,7 +11,7 @@ Free, open-source Windows 10 and 11 driver and tray app for the **original Apple
 [![Support on Ko-fi](https://img.shields.io/badge/Support_on_Ko--fi-ff5e5b?logo=kofi&logoColor=white)](https://ko-fi.com/joku157600)
 
 > [!IMPORTANT]
-> **Preview for Windows x64.** Tested on one PC with one A1296. The installer is unsigned and the driver isn't Microsoft-signed. It requires **Secure Boot off and Windows Test Mode**, which reduce system protection. [Review the requirements](#install) before installing.
+> **Preview for Windows x64.** Tested on one PC with an A1296 and an A1657. The installer is unsigned and the driver isn't Microsoft-signed. It requires **Secure Boot off and Windows Test Mode**, which reduce system protection. [Review the requirements](#install) before installing.
 
 [![Download for Windows](https://img.shields.io/badge/Download_for_Windows-205cdd?style=for-the-badge)](https://kucerajosef.github.io/MagicMouseWin/#install)
 &nbsp; [Interactive gesture guide](https://kucerajosef.github.io/MagicMouseWin/) · [All releases](https://github.com/kucerajosef/MagicMouseWin/releases) · [Troubleshooting](#if-something-goes-wrong)
@@ -32,7 +32,9 @@ Free, open-source Windows 10 and 11 driver and tray app for the **original Apple
 | Tap to click: 1/2/3 fingers → primary / secondary / middle | ✅ |
 | Live touch visualiser | ✅ |
 | Battery level | ⚠️ best effort |
-| Magic Mouse 2 (Lightning) and USB-C model, over Bluetooth | 🧪 experimental, being tested |
+| Magic Mouse (2009, A1296) | ✅ |
+| Magic Mouse 2 (2015, Lightning, A1657), over Bluetooth | ✅ |
+| Magic Mouse with USB-C (2024), over Bluetooth | 🧪 should work, untested |
 
 
 ---
@@ -41,7 +43,7 @@ Free, open-source Windows 10 and 11 driver and tray app for the **original Apple
 
 **You need:**
 * Windows 10 or 11, 64-bit (x64).
-* A **Magic Mouse (2009, model A1296)**, paired in *Settings → Bluetooth & devices*. Model number: under the mouse.
+* A **Magic Mouse (2009, model A1296)** or **Magic Mouse 2 (model A1657)**, paired in *Settings → Bluetooth & devices*. Model number: under the mouse. The USB-C model should also work but is untested.
 * **Secure Boot off** in your PC's UEFI/BIOS settings. This preview's driver isn't signed by Microsoft, and Windows only loads such drivers in Test Mode, which Secure Boot doesn't allow.
 
 **Steps:**
@@ -110,13 +112,14 @@ MagicMouseWin is free and open source, and it will stay that way. Contributions 
 **Where the money goes, in order:**
 1. The EV code-signing certificate and Microsoft driver signing for MagicMouseWin.
 2. Renewing it each year, so updates stay signed.
-3. If there's more: test hardware, such as a Magic Mouse 2, to add support for newer models.
+3. If there's more: test hardware, such as the USB-C Magic Mouse, to confirm support for newer models.
 
 Progress towards the goal is posted in [Discussions → Announcements](https://github.com/kucerajosef/MagicMouseWin/discussions/categories/announcements). Not able to contribute? Reporting bugs, testing previews and telling others about the project help just as much.
 
 ## Known limitations
 
-* Magic Mouse 2 (PID `0269`) and the USB-C model (PID `0323`) are experimental: they use report `0x12` and the enable command `F1 02 01`. Only over Bluetooth; while charging by cable, the mouse works without gestures. The USB-C model hasn't been tested on real hardware yet.
+* Magic Mouse 2 (PID `0269`) and the USB-C model (PID `0323`) work over Bluetooth only. While the mouse is connected by its cable, it works without gestures. The USB-C model uses the same protocol as the Magic Mouse 2 but hasn't been tested on real hardware.
+* One mouse at a time: with two Magic Mice on, gestures follow the one that connected last.
 * Gestures need the tray app running. Without it you have a normal two-button mouse; after exiting the app, switch the mouse off and on.
 * Left-handed mode and pointer speed come from Windows' own mouse settings.
 * "Ignore input when lifted" from some commercial tools isn't implemented.
@@ -193,7 +196,7 @@ From an **elevated PowerShell** in the folder with the files, with Test Mode on 
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-`install.ps1` copies the driver to `System32\drivers`, registers the `MagicMouseFilter` kernel service, adds it to the `LowerFilters` of every paired Magic Mouse (2009) Bluetooth HID device, and restarts the mouse. If the driver isn't test-signed yet, sign it first with `sign-driver.ps1 -DriverPath .\MagicMouseFilter.sys`. To remove it: `uninstall.ps1`.
+`install.ps1` copies the driver to `System32\drivers`, registers the `MagicMouseFilter` kernel service, adds it to the `LowerFilters` of every paired Magic Mouse (2009, Magic Mouse 2 or USB-C model) Bluetooth HID device, and restarts the mouse. If the driver isn't test-signed yet, sign it first with `sign-driver.ps1 -DriverPath .\MagicMouseFilter.sys`. To remove it: `uninstall.ps1`.
 
 Downloaded scripts are blocked by PowerShell's execution policy; `-ExecutionPolicy Bypass` (or `Unblock-File`) gets around that.
 
