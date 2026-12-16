@@ -18,6 +18,17 @@ for (const button of modes) {
   });
 }
 
+// Load YouTube only when the viewer opens the tutorial. Closing it stops playback.
+const tutorial = document.querySelector('.tutorial');
+tutorial.addEventListener('toggle', () => {
+  const template = tutorial.querySelector('template');
+  if (tutorial.open) {
+    template.after(template.content.cloneNode(true));
+  } else {
+    tutorial.querySelector('iframe')?.remove();
+  }
+});
+
 // The GitHub "latest" endpoint excludes preview releases. Keep the static
 // releases link if GitHub is unreachable or no matching installer exists.
 async function updateDownload() {

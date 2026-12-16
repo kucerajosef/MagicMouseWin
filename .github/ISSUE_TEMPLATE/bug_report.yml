@@ -27,8 +27,8 @@ body:
       label: Mouse model
       description: The model number is printed under the mouse.
       options:
-        - Magic Mouse, A1296 (two AA batteries)
-        - Magic Mouse 2 (Lightning, A1657)
+        - Magic Mouse (2009, A1296, two AA batteries)
+        - Magic Mouse 2 (2015, Lightning, A1657)
         - Magic Mouse with USB-C (untested)
         - Not sure
     validations:
@@ -39,7 +39,7 @@ body:
     attributes:
       label: MagicMouseWin version
       description: Shown in Settings → Apps → Installed apps, or in the first line of "Copy diagnostics".
-      placeholder: "0.5.5"
+      placeholder: "0.6.0"
     validations:
       required: true
 

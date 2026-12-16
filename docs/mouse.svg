@@ -1,4 +1,4 @@
-<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 440" role="img" aria-label="Original Magic Mouse, top view">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 440" role="img" aria-label="Magic Mouse, top view">
 <defs>
 <linearGradient id="rim"><stop stop-color="#89929f"/><stop offset=".07" stop-color="#e8edf2"/><stop offset=".5" stop-color="#b9c1cb"/><stop offset=".95" stop-color="#8e99a7"/><stop offset="1" stop-color="#6c7683"/></linearGradient>
 <linearGradient id="body" x1="0" x2=".95" y1=".3" y2=".6"><stop stop-color="#e7ebef"/><stop offset=".08" stop-color="#fff"/><stop offset=".35" stop-color="#fcfdff"/><stop offset=".82" stop-color="#f0f3f6"/><stop offset=".98" stop-color="#e3e7ed"/><stop offset="1" stop-color="#d3dae2"/></linearGradient>

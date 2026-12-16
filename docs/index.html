@@ -3,18 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MagicMouseWin – Apple Magic Mouse 1 scrolling on Windows 10 &amp; 11</title>
-<meta name="description" content="Free, open-source Windows driver for the Apple Magic Mouse A1296 and Magic Mouse 2 (A1657). Add smooth scrolling, browser gestures and desktop switching. Check preview requirements first.">
+<title>Magic Mouse &amp; Magic Mouse 2 on Windows 10/11 | MagicMouseWin</title>
+<meta name="description" content="Enable scrolling and gestures on Windows 10 and 11 with the Apple Magic Mouse (A1296) or Magic Mouse 2 (A1657, Lightning) over Bluetooth. Review preview requirements.">
 <link rel="canonical" href="https://kucerajosef.github.io/MagicMouseWin/">
-<meta property="og:title" content="MagicMouseWin · Magic Mouse 1 on Windows">
-<meta property="og:description" content="Scroll, navigate and switch desktops with the original AA-powered Magic Mouse on Windows 10 and 11.">
+<meta property="og:title" content="MagicMouseWin · Magic Mouse and Magic Mouse 2 on Windows">
+<meta property="og:description" content="Scroll, swipe and switch desktops on Windows 10 and 11 with the original Magic Mouse or Magic Mouse 2 (Lightning) over Bluetooth.">
 <meta property="og:url" content="https://kucerajosef.github.io/MagicMouseWin/">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://kucerajosef.github.io/MagicMouseWin/preview.png">
+<meta property="og:image" content="https://kucerajosef.github.io/MagicMouseWin/preview.png?v=060">
+<meta property="og:image:alt" content="MagicMouseWin for Windows 10 and 11. Magic Mouse A1296 and Magic Mouse 2 A1657 over Bluetooth.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f6f8fc">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=4cdc8e5">
-<script defer src="app.js"></script>
+<link rel="stylesheet" href="style.css?v=060">
+<script defer src="app.js?v=060"></script>
 </head>
 <body>
 <header><nav class="wrap" aria-label="Main"><a class="brand" href="./"><img src="icon.png" alt="" width="34" height="34">MagicMouseWin</a>
@@ -25,14 +27,14 @@
 <div class="intro">
 <p class="eyebrow"><span class="win" aria-hidden="true"></span> Windows 10 &amp; 11 · x64</p>
 <h1>Magic Mouse.<br><span>On Windows.</span></h1>
-<p class="lead">Scroll smoothly, browse with a swipe and switch desktops on the Apple Magic Mouse and Magic Mouse 2.</p>
-<p class="model"><strong>A1296 &amp; A1657</strong> · Magic Mouse and Magic Mouse 2 · Bluetooth</p>
+<p class="lead">Scroll smoothly, swipe through browser history and switch desktops with Magic Mouse or Magic Mouse 2.</p>
+<p class="model"><strong>A1296</strong> (AA) · <strong>A1657</strong> (Lightning) · Bluetooth</p>
 <div class="actions"><a class="btn" href="#install">Get the preview <span aria-hidden="true">↓</span></a><a class="link" href="#tour"><span aria-hidden="true">▶</span> Watch demo · 20s</a></div>
 <p class="note">Requires Windows Test Mode and Secure Boot off.<br>These settings reduce system protection.</p>
 </div>
 <figure aria-label="Interactive gesture guide">
 <div class="stage" data-gesture="scroll">
-<div class="rings"></div><img class="mouse" src="mouse.svg" alt="Top view of the original Magic Mouse" width="300" height="440">
+<div class="rings"></div><img class="mouse" src="mouse.svg" alt="Top view of a Magic Mouse" width="300" height="440">
 <div class="axis"><i></i><i></i></div><div class="finger"><b></b><b></b></div>
 </div>
 <figcaption>
@@ -45,7 +47,7 @@
 <section class="tour" id="tour" aria-labelledby="tour-title">
 <div class="wrap showcase">
 <div class="tour-info">
-<p class="eyebrow">Inside the app · v0.5.5</p>
+<p class="eyebrow">Inside the app · v0.6.0</p>
 <h2 id="tour-title">A closer look.</h2>
 <p>See where your fingers land, adjust scroll speed and assign clicks to taps. This silent tour shows the Windows interface with simulated mouse input.</p>
 <div class="shots">
@@ -54,8 +56,8 @@
 </div>
 </div>
 <div class="player">
-<video controls playsinline preload="metadata" poster="tour-cover.jpg" width="1280" height="720" aria-label="MagicMouseWin settings tour with simulated touch input" aria-describedby="tour-text">
-<source src="tour.mp4" type="video/mp4">
+<video controls playsinline preload="metadata" poster="tour-cover.jpg?v=060" width="1280" height="720" aria-label="MagicMouseWin settings tour with simulated touch input" aria-describedby="tour-text">
+<source src="tour.mp4?v=060" type="video/mp4">
 <a href="tour.mp4">Open the 20-second video</a>
 </video>
 <details><summary>Read the walkthrough</summary>
@@ -64,21 +66,27 @@
 </div></div></section>
 <section class="band" id="install"><div class="wrap split">
 <div><p class="eyebrow">Installation</p><h2>Check your setup.</h2>
-<p>Look underneath the mouse for <strong>model A1296</strong> (AA batteries) or <strong>A1657</strong> (Lightning). The USB-C model should also work but is untested.</p>
+<p>Check the underside for <strong>A1296</strong> (two AA batteries) or <strong>A1657</strong> (Lightning, supported since v0.6.0). The USB-C model is untested.</p>
 <p>The driver isn’t Microsoft-signed and the installer is unsigned. This preview requires <strong>Secure Boot off</strong> and <strong>Windows Test Mode</strong>, which allows other test-signed drivers to load. If you need those protections, wait for a signed release.</p>
-<a class="link" href="https://github.com/kucerajosef/MagicMouseWin#install">Read the full installation guide ↗</a></div>
+<a class="link" href="https://github.com/kucerajosef/MagicMouseWin#install">Read the full installation guide ↗</a>
+<details class="tutorial">
+<summary>Watch the setup tutorial · 3:25</summary>
+<template><iframe title="Magic Mouse and Magic Mouse 2 setup on Windows 10 and 11" src="https://www.youtube-nocookie.com/embed/-7c-lgVJTjs" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></template>
+<a class="link" href="https://youtu.be/-7c-lgVJTjs">Open on YouTube · English captions ↗</a>
+</details></div>
 <div class="download">
 <p class="eyebrow" id="version">Windows x64 · GitHub releases</p>
-<ol><li>Pair the mouse in Windows Bluetooth settings.</li><li>Remove other Magic Mouse drivers or utilities before running Setup.</li><li>Review the prompts. If you agree to enable Test Mode, Setup pauses BitLocker for one restart if active. Save your work first.</li><li>After setup, click the tray icon to adjust scrolling and gestures.</li></ol>
+<ol><li>Unplug any charging cable and pair the mouse over Bluetooth in Windows Settings.</li><li>Remove other Magic Mouse drivers or utilities before running Setup.</li><li>Review the prompts. If you agree to enable Test Mode, Setup pauses BitLocker for one restart if active. Save your work first.</li><li>After setup, click the tray icon to adjust scrolling and gestures.</li></ol>
 <a id="installer" class="btn" href="https://github.com/kucerajosef/MagicMouseWin/releases">View downloads on GitHub ↗</a>
 <a class="notes" id="release" href="https://github.com/kucerajosef/MagicMouseWin/releases">Release notes &amp; developer ZIP ↗</a>
 </div></div></section>
 <section class="wrap split faq" id="faq"><div><p class="eyebrow">FAQ</p><h2>Using the mouse.</h2>
 <p>Need help with your setup?</p><a class="link" href="https://github.com/kucerajosef/MagicMouseWin/issues/new/choose">Ask or report on GitHub ↗</a> · <a class="link" href="https://github.com/kucerajosef/MagicMouseWin#how-it-works">How it works ↗</a></div>
 <div>
-<details open><summary>My mouse clicks but won’t scroll. Why?</summary><p>Check that the tray icon says “Magic Mouse: active”. Gestures require the app to stay running. Try turning the mouse off and on, then check <a href="https://github.com/kucerajosef/MagicMouseWin#if-something-goes-wrong">driver troubleshooting</a>.</p></details>
+<details open><summary>My mouse clicks but won’t scroll. Why?</summary><p>For Magic Mouse 2, check that you have v0.6.0 or later and unplug the Lightning cable. Check that the tray icon says “Magic Mouse: active”. Gestures require the app to stay running. Try turning the mouse off and on, then check <a href="https://github.com/kucerajosef/MagicMouseWin#if-something-goes-wrong">driver troubleshooting</a>.</p></details>
 <details><summary>Can I adjust scrolling and taps?</summary><p>Click the tray icon to change speed, momentum and direction. You can also assign one-, two- and three-finger taps and see contact points with Live touches.</p></details>
-<details><summary>Does it work with Magic Mouse 2?</summary><p>Yes, from version 0.6.0, over Bluetooth. While it charges by cable it works as a plain mouse. The 2024 USB-C model uses the same protocol and should work, but nobody has tested it yet: please report how it goes.</p></details>
+<details><summary>Does it work with Magic Mouse 2?</summary><p>Yes. Magic Mouse 2 (2015, A1657, Lightning) supports scrolling and gestures over Bluetooth starting with v0.6.0. Disconnect the charging cable before using gestures.</p></details>
+<details><summary>What about the 2024 USB-C model?</summary><p>It uses the same touch protocol, but we haven’t tested it on hardware. If you try it over Bluetooth, <a href="https://github.com/kucerajosef/MagicMouseWin/discussions">share your results on GitHub</a>.</p></details>
 <details><summary>How do I uninstall it?</summary><p>In Windows Settings, find MagicMouseWin under Apps and select Uninstall. If Setup enabled Test Mode, the uninstaller offers to turn it off. Restart to apply the change.</p></details>
 <details><summary>Is MagicMouseWin free?</summary><p>Yes. The app and driver are <a href="https://github.com/kucerajosef/MagicMouseWin/blob/main/LICENSE">MIT licensed</a>. Support is optional.</p></details>
 </div></section>

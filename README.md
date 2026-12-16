@@ -2,7 +2,7 @@
 
 # MagicMouseWin
 
-Free, open-source Windows 10 and 11 driver and tray app for the **Apple Magic Mouse (A1296, two AA batteries)** and **Magic Mouse 2 (A1657, Lightning)**. Add smooth scrolling, browser gestures and virtual desktop switching. The USB-C model should work too but is untested.
+Free, open-source Windows 10 and 11 driver and tray app for the **Apple Magic Mouse (A1296, two AA batteries)** and **Magic Mouse 2 (2015, A1657, Lightning)**. Add smooth scrolling, browser gestures and virtual desktop switching. Magic Mouse 2 support starts with **v0.6.0** over Bluetooth. The 2024 USB-C model is untested.
 
 [![Release including previews](https://img.shields.io/github/v/release/kucerajosef/MagicMouseWin?include_prereleases&label=release&color=205cdd)](https://github.com/kucerajosef/MagicMouseWin/releases)
 [![Windows build](https://github.com/kucerajosef/MagicMouseWin/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/kucerajosef/MagicMouseWin/actions/workflows/build.yml)
@@ -14,7 +14,7 @@ Free, open-source Windows 10 and 11 driver and tray app for the **Apple Magic Mo
 > **Preview for Windows x64.** Tested on one PC with an A1296 and an A1657. The installer is unsigned and the driver isn't Microsoft-signed. It requires **Secure Boot off and Windows Test Mode**, which reduce system protection. [Review the requirements](#install) before installing.
 
 [![Download for Windows](https://img.shields.io/badge/Download_for_Windows-205cdd?style=for-the-badge)](https://kucerajosef.github.io/MagicMouseWin/#install)
-&nbsp; [Interactive gesture guide](https://kucerajosef.github.io/MagicMouseWin/) · [All releases](https://github.com/kucerajosef/MagicMouseWin/releases) · [Troubleshooting](#if-something-goes-wrong)
+&nbsp; [Watch the setup tutorial for both models](https://youtu.be/-7c-lgVJTjs) · [Interactive gesture guide](https://kucerajosef.github.io/MagicMouseWin/) · [All releases](https://github.com/kucerajosef/MagicMouseWin/releases) · [Troubleshooting](#if-something-goes-wrong)
 
 ![Gesture guide showing one-finger scrolling, quick one-finger browser swipes and two-finger desktop switching](assets/gestures.svg)
 
@@ -41,9 +41,11 @@ Free, open-source Windows 10 and 11 driver and tray app for the **Apple Magic Mo
 
 ## Install
 
+[Windows setup video on YouTube](https://youtu.be/-7c-lgVJTjs) · 3 min 25 sec · English captions
+
 **You need:**
 * Windows 10 or 11, 64-bit (x64).
-* A **Magic Mouse (2009, model A1296)** or **Magic Mouse 2 (model A1657)**, paired in *Settings → Bluetooth & devices*. Model number: under the mouse. The USB-C model should also work but is untested.
+* A **Magic Mouse (2009, model A1296)** or **Magic Mouse 2 (model A1657)**, paired in *Settings → Bluetooth & devices*. Model number: under the mouse. For Magic Mouse 2, use v0.6.0 or later and disconnect the Lightning cable before using gestures.
 * **Secure Boot off** in your PC's UEFI/BIOS settings. This preview's driver isn't signed by Microsoft, and Windows only loads such drivers in Test Mode, which Secure Boot doesn't allow.
 
 **Steps:**
@@ -74,6 +76,7 @@ Not listed below? [Report a bug](https://github.com/kucerajosef/MagicMouseWin/is
 | "MagicMouseWin can't be installed on this PC yet" | Secure Boot is on. Turn it off in the UEFI/BIOS settings and run Setup again. |
 | Tray says *Secure Boot is on, so Windows blocks the preview driver*; the mouse may not work at all | Secure Boot was turned on after installing. Turn it off again in the UEFI/BIOS settings, or uninstall MagicMouseWin to use the Magic Mouse as a normal mouse. |
 | Tray says *Test Mode is off*, or problem code 52 although `bcdedit` shows `testsigning Yes` | Windows started without Test Mode, e.g. after Secure Boot was turned on and off again. Turn *Memory integrity* off if it's on, then run `bcdedit /set testsigning on` as administrator (or run Setup again) and restart. "Test Mode" must show on the desktop. |
+| Magic Mouse 2 moves but gestures do not work | Check the version in **Copy diagnostics**. Use v0.6.0 or later, unplug the Lightning cable and reconnect over Bluetooth. |
 | "No paired Magic Mouse found" | Pair the mouse in *Settings → Bluetooth & devices*, then run Setup again. |
 | Mouse shows "driver error", problem code **52** | Windows rejected the driver's signature. Check that "Test Mode" shows on the desktop. If *Memory integrity* is on (*Windows Security → Device security → Core isolation*), turn it off and restart. |
 | Mouse shows "driver error" after removing another Magic Mouse tool | Its filter was left on the device. Run Setup again: it removes filters whose driver no longer exists. |
@@ -92,7 +95,7 @@ Not listed below? [Report a bug](https://github.com/kucerajosef/MagicMouseWin/is
 | Report something that doesn't work | [Bug report](https://github.com/kucerajosef/MagicMouseWin/issues/new?template=bug_report.yml): the form asks for the diagnostics it needs |
 | Suggest a gesture, setting or improvement | [Feature request](https://github.com/kucerajosef/MagicMouseWin/issues/new?template=feature_request.yml) or [Discussions → Ideas](https://github.com/kucerajosef/MagicMouseWin/discussions/categories/ideas) |
 
-**Copy diagnostics** in the settings window (tray icon) copies the app and driver status, your Windows version and your settings, ready to paste into a report. It contains no personal data. **Show details** below it displays the same numbers.
+**Copy diagnostics** in the settings window (tray icon) copies the app and driver status, detected mouse model, your Windows version and your settings, ready to paste into a report. It contains no personal data. **Show details** below it displays the same numbers.
 
 ## Support the project
 
@@ -118,7 +121,7 @@ Progress towards the goal is posted in [Discussions → Announcements](https://g
 
 ## Known limitations
 
-* Magic Mouse 2 (PID `0269`) and the USB-C model (PID `0323`) work over Bluetooth only. While the mouse is connected by its cable, it works without gestures. The USB-C model uses the same protocol as the Magic Mouse 2 but hasn't been tested on real hardware.
+* Use Bluetooth for Magic Mouse 2 (PID `0269`) gestures. Disconnect the Lightning cable first. The USB-C model (PID `0323`) uses the same touch protocol but is untested on hardware.
 * One mouse at a time: with two Magic Mice on, gestures follow the one that connected last.
 * Gestures need the tray app running. Without it you have a normal two-button mouse; after exiting the app, switch the mouse off and on.
 * Left-handed mode and pointer speed come from Windows' own mouse settings.
@@ -138,20 +141,22 @@ This is a clean-room implementation. It was written from the publicly documented
 ```
  Magic Mouse ──Bluetooth L2CAP──► BthEnum ──► MagicMouseFilter.sys ──► HidBth/HidClass ──► Windows cursor
                                                  │  ▲
-                              touch reports ▼   │ "enable multi-touch" (feature 0xD7 0x01)
+                              touch reports ▼   │ "enable multi-touch" (model-specific feature report)
                                          \\.\MagicMouseFilter
                                                  │
                                          MagicMouseWin.exe (tray app)
                                          gesture engine → SendInput (wheel, keys, clicks)
 ```
 
-* By default the mouse only sends plain movement and clicks (HID report `0x10`). Windows' built-in driver never asks for anything else, which is why there is no scrolling.
-* **`MagicMouseFilter.sys`** is a small KMDF *lower filter* that sits between Windows' Bluetooth HID driver and the Bluetooth stack. It:
-  * tracks the HID control and interrupt L2CAP channels;
-  * when the app asks, sends `SET_REPORT(Feature) D7 01`, which turns on multi-touch reports (`0x29`: movement, buttons, and 8 bytes per finger);
-  * copies every touch report to a queue the app reads;
-  * can rewrite each `0x29` report into a normal `0x10` report before Windows sees it (only used when *Move cursor from the app* is off; on some PCs Windows still ignores the rewritten reports);
-  * hides the hardware buttons from Windows only while the app needs to own clicks (middle click). This resets automatically if the app exits or crashes.
+* Windows receives movement and clicks by default. The tray app identifies the mouse from incoming reports or the paired Bluetooth device, then asks the driver to enable touch data.
+
+| Model | Plain report | Enable multi-touch | Touch report |
+|---|---|---|---|
+| Magic Mouse (A1296) | `0x10` | `D7 01` | `0x29` |
+| Magic Mouse 2 (A1657) | `0x12` (8 bytes) | `F1 02 01` | `0x12` (14-byte header + 8 bytes per finger) |
+
+* **`MagicMouseFilter.sys`** is a KMDF lower filter between Windows' Bluetooth HID driver and the Bluetooth stack. It tracks the control and interrupt channels, sends the requested feature report and queues incoming reports for the app.
+* Before passing touch reports to Windows, the filter converts `0x29` to `0x10` for the original mouse or shortens `0x12` to the plain format for Magic Mouse 2. It suppresses motion or button data when the app handles those inputs to avoid duplicate events.
 * By default the **app moves the cursor and clicks** (with `SendInput`) from the touch reports. So once multi-touch is on, the Magic Mouse only moves the cursor while the app runs. After exiting the app, switch the mouse off and on to get the plain mouse back.
 * **`MagicMouseWin.exe`** is the tray app. It runs the gesture engine (`src/MagicMouse.Core`, platform-independent and unit-tested) and injects scroll, keys and clicks with `SendInput`.
 
@@ -164,6 +169,18 @@ This is a clean-room implementation. It was written from the publicly documented
 | 3 | bit0 left, bit1 right, bits 2-3 X high, bits 4-5 Y high (10-bit signed) |
 | 4, 5 | timestamp |
 | 6 + 8·n | finger n: X (12-bit signed), Y (12-bit signed, inverted), touch major/minor, size, id, orientation, state (`0x30` start, `0x40` drag) |
+
+### Touch report format (Magic Mouse 2, report 0x12)
+
+The parser distinguishes the two formats by length. A 14-byte report with no fingers still counts as a touch report. Offsets below include the report ID and exclude the Bluetooth HIDP header.
+
+| Bytes | Meaning |
+|---|---|
+| 0 | `0x12` |
+| 1 | Left and right buttons in bits 0 and 1 |
+| 2–3, 4–5 | X and Y movement as signed 16-bit little-endian integers |
+| 6–7 (plain) or 6–13 (touch) | Remaining header bytes, ignored by the parser |
+| 14 + 8·n (touch only) | Finger n, in the same eight-byte format as the original mouse |
 
 ---
 

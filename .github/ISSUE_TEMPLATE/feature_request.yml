@@ -27,7 +27,7 @@ body:
     attributes:
       label: Mouse model
       options:
-        - Magic Mouse, A1296 (two AA batteries)
-        - Magic Mouse 2 (Lightning, A1657)
-        - Magic Mouse with USB-C
+        - Magic Mouse (2009, A1296, two AA batteries)
+        - Magic Mouse 2 (2015, Lightning, A1657)
+        - Magic Mouse with USB-C (untested)
         - Not sure

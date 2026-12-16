@@ -57,6 +57,11 @@ button[aria-pressed=true]{color:var(--blue);background:white;box-shadow:0 2px 5p
 h2{font-size:clamp(36px,3.8vw,52px);margin:16px 0 26px}
 .band p:not(.eyebrow),ol{color:#d8e1f1;margin:0 0 21px}
 .band strong{color:white}
+.tutorial{margin-top:16px;border-color:#394d69}
+.tutorial summary{color:white;font-size:17px}
+.tutorial summary:after,.tutorial summary:hover,.tutorial .link:hover{color:#c1d8ff}
+.tutorial iframe{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:10px}
+.tutorial .link{display:inline-block;margin:12px 0 16px}
 .band .eyebrow,.band .link{color:#97baff}
 .download{border-left:1px solid #394d69;padding-left:10%}
 ol{padding-left:22px;margin-top:17px}
