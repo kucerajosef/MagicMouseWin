@@ -28,6 +28,12 @@ tutorial.addEventListener('toggle', () => {
     tutorial.querySelector('iframe')?.remove();
   }
 });
+// Links to #tutorial (e.g. in the header) open it as well as scrolling to it.
+function openTutorialFromHash() {
+  if (location.hash === '#tutorial') tutorial.open = true;
+}
+window.addEventListener('hashchange', openTutorialFromHash);
+openTutorialFromHash();
 
 // The GitHub "latest" endpoint excludes preview releases. Keep the static
 // releases link if GitHub is unreachable or no matching installer exists.
