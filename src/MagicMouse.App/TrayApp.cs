@@ -11,6 +11,7 @@ public sealed class TrayApp : ApplicationContext
     private SettingsForm? _form;
 
     private const string KoFiUrl = "https://ko-fi.com/joku157600";
+    private const string WebsiteUrl = "https://kucerajosef.github.io/MagicMouseWin/";
 
     public TrayApp()
     {
@@ -22,6 +23,7 @@ public sealed class TrayApp : ApplicationContext
         menu.Items.Add("Settings…", null, (_, _) => ShowSettings());
         menu.Items.Add(_pauseItem);
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Website and help…", null, (_, _) => OpenUrl(WebsiteUrl));
         menu.Items.Add("Support on Ko-fi…", null, (_, _) => OpenKoFi());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
@@ -106,16 +108,18 @@ public sealed class TrayApp : ApplicationContext
         _ => s.State.ToString(),
     };
 
-    internal static void OpenKoFi()
+    internal static void OpenKoFi() => OpenUrl(KoFiUrl);
+
+    private static void OpenUrl(string url)
     {
         try
         {
             using var browser = System.Diagnostics.Process.Start(
-                new System.Diagnostics.ProcessStartInfo(KoFiUrl) { UseShellExecute = true });
+                new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            MessageBox.Show($"Could not open your browser. You can visit {KoFiUrl} manually.",
+            MessageBox.Show($"Could not open your browser. You can visit {url} manually.",
                 "MagicMouseWin", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }

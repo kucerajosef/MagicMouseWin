@@ -13,7 +13,7 @@ MagicMouseWin is free and stays free. Contributions fund the **code-signing cert
 
 To uninstall: Settings → Apps → MagicMouseWin → Uninstall. It offers to turn Test Mode off again.
 
-[Watch the setup tutorial for both models](https://youtu.be/-7c-lgVJTjs) · [Full instructions and troubleshooting](https://github.com/kucerajosef/MagicMouseWin#readme)
+🌐 **[Website](https://kucerajosef.github.io/MagicMouseWin/)** · [Watch the setup tutorial for both models](https://youtu.be/-7c-lgVJTjs) · [Full instructions and troubleshooting](https://github.com/kucerajosef/MagicMouseWin#readme)
 
 ## Files
 
