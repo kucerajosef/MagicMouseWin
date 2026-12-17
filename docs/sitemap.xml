@@ -1,2 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://kucerajosef.github.io/MagicMouseWin/</loc></url></urlset>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
+  <url>
+    <loc>https://kucerajosef.github.io/MagicMouseWin/</loc>
+  </url>
+  <url>
+    <loc>https://kucerajosef.github.io/MagicMouseWin/tutorial/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://kucerajosef.github.io/MagicMouseWin/tutorial/thumbnail.jpg</video:thumbnail_loc>
+      <video:title>How to set up Magic Mouse and Magic Mouse 2 on Windows 10 and 11</video:title>
+      <video:description>Pair your Magic Mouse over Bluetooth, install MagicMouseWin and configure scrolling, taps and swipes on Windows 10 or 11. Includes preview requirements and troubleshooting.</video:description>
+      <video:player_loc>https://www.youtube-nocookie.com/embed/-7c-lgVJTjs</video:player_loc>
+      <video:duration>205</video:duration>
+      <video:publication_date>2026-12-16T10:46:22-08:00</video:publication_date>
+    </video:video>
+  </url>
+</urlset>
